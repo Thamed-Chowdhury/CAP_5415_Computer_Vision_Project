@@ -1,0 +1,5 @@
+key,config,recall,precision,coverage,speed_mae,speed_mae_moving,speed_bias,id_switches,det_ms_median,ntiles,n_gt,n_fp,n_elig
+scene1_p1c1,gt,1.0,1.0,0.9951,1.7606,1.7606,-1.2644,1,0.0,0,38810,0,37687
+scene2_p1c1,gt,1.0,1.0,0.9976,1.3892,,-0.698,0,0.0,0,21102,0,20701
+scene3_p1c1,gt,1.0,1.0,0.9995,1.5208,1.5206,-0.6759,0,0.0,0,53893,0,53558
+tumtraf_train_south2,gt,0.997,0.9954,0.9762,2.9325,5.5001,1.1274,14,0.0,0,9045,42,8266

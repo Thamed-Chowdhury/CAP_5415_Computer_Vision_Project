@@ -1,0 +1,13 @@
+setup,point,vehicles,scale,mae_scene3_after,bias_after
+Full image @1280,bottom-centre,all,1.017,2.57,-0.423
+Full image @1280,bottom-centre,trucks/semis,1.017,5.199,-2.735
+Full image @1280,box centre,all,0.987,2.568,-0.063
+Full image @1280,box centre,trucks/semis,0.987,5.371,0.083
+Crop-and-merge,bottom-centre,all,1.018,2.578,-0.397
+Crop-and-merge,bottom-centre,trucks/semis,1.018,5.336,-3.117
+Crop-and-merge,box centre,all,0.989,2.458,-0.051
+Crop-and-merge,box centre,trucks/semis,0.989,5.38,-0.317
+Oracle boxes,bottom-centre,all,1.009,0.706,-0.179
+Oracle boxes,bottom-centre,trucks/semis,1.009,1.956,-1.405
+Oracle boxes,box centre,all,0.986,0.852,0.454
+Oracle boxes,box centre,trucks/semis,0.986,3.511,2.082

@@ -1,0 +1,21 @@
+dataset,key,setup,config,iou,subset,n_obs,share_of_eligible,mae,bias,p90,rel_err_pct
+I24 scene 1 (tuning),scene1_p1c1,Full image @640,full640agn,0.5,tracked by all setups,30296,0.804,3.645,-2.987,6.172,3.174
+I24 scene 1 (tuning),scene1_p1c1,Crop-merge 960px tiles >120m,cm960o25i640f640r120,0.5,tracked by all setups,30296,0.804,3.565,-3.056,5.684,3.105
+I24 scene 1 (tuning),scene1_p1c1,Full image @1280,full1280agn,0.5,tracked by all setups,30296,0.804,3.489,-3.023,5.676,3.031
+I24 scene 1 (tuning),scene1_p1c1,Full image @1920,full1920agn,0.5,tracked by all setups,30296,0.804,3.434,-3.009,5.508,2.983
+I24 scene 1 (tuning),scene1_p1c1,Oracle boxes (GT),gt,0.5,tracked by all setups,30296,0.804,1.546,-1.275,2.601,1.343
+I24 scene 3 (test),scene3_p1c1,Full image @640,full640agn,0.5,tracked by all setups,39749,0.742,2.469,-1.324,5.122,5.416
+I24 scene 3 (test),scene3_p1c1,Crop-merge 960px tiles >120m,cm960o25i640f640r120,0.5,tracked by all setups,39749,0.742,2.405,-1.442,4.581,5.175
+I24 scene 3 (test),scene3_p1c1,Full image @1280,full1280agn,0.5,tracked by all setups,39749,0.742,2.407,-1.451,4.761,5.193
+I24 scene 3 (test),scene3_p1c1,Full image @1920,full1920agn,0.5,tracked by all setups,39749,0.742,2.376,-1.437,4.544,5.148
+I24 scene 3 (test),scene3_p1c1,Oracle boxes (GT),gt,0.5,tracked by all setups,39749,0.742,0.795,-0.702,0.892,1.4
+I24 scene 2 (snow),scene2_p1c1,Full image @640,full640agn,0.5,tracked by all setups,10875,0.525,1.42,-0.781,2.798,3.076
+I24 scene 2 (snow),scene2_p1c1,Crop-merge 960px tiles >120m,cm960o25i640f640r120,0.5,tracked by all setups,10875,0.525,1.431,-0.852,2.833,3.094
+I24 scene 2 (snow),scene2_p1c1,Full image @1280,full1280agn,0.5,tracked by all setups,10875,0.525,1.361,-0.867,2.403,2.952
+I24 scene 2 (snow),scene2_p1c1,Full image @1920,full1920agn,0.5,tracked by all setups,10875,0.525,1.383,-0.911,2.524,2.991
+I24 scene 2 (snow),scene2_p1c1,Oracle boxes (GT),gt,0.5,tracked by all setups,10875,0.525,0.61,-0.552,0.461,1.31
+TUMTraf (short range),tumtraf_train_south2,Full image @640,full640agn,0.3,"moving vehicles (>= 10 km/h), tracked by all",1187,0.144,3.243,-0.729,6.307,13.069
+TUMTraf (short range),tumtraf_train_south2,Crop-merge 640px tiles >60m,cm640o25i640f640r60,0.3,"moving vehicles (>= 10 km/h), tracked by all",1187,0.144,3.229,-0.654,6.186,12.985
+TUMTraf (short range),tumtraf_train_south2,Full image @1280,full1280agn,0.3,"moving vehicles (>= 10 km/h), tracked by all",1187,0.144,3.184,-0.7,6.132,12.831
+TUMTraf (short range),tumtraf_train_south2,Full image @1920,full1920agn,0.3,"moving vehicles (>= 10 km/h), tracked by all",1187,0.144,3.226,-0.65,6.177,12.985
+TUMTraf (short range),tumtraf_train_south2,Oracle boxes (GT),gt,0.3,"moving vehicles (>= 10 km/h), tracked by all",1187,0.144,3.437,-0.523,7.526,13.919

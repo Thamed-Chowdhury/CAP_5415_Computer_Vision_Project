@@ -1,0 +1,40 @@
+dataset,setup,bin,n,mae_bottom,mae_center
+I24 scene 1,Full image @1280,80-120,10394,3.39,3.8
+I24 scene 1,Full image @1280,120-160,9822,2.27,3.39
+I24 scene 1,Full image @1280,160-200,10583,4.46,2.49
+I24 scene 1,Full image @1280,200-240,4190,3.54,2.03
+I24 scene 1,Crop-and-merge,80-120,10496,3.39,3.6
+I24 scene 1,Crop-and-merge,120-160,9891,2.37,3.09
+I24 scene 1,Crop-and-merge,160-200,10663,4.8,2.41
+I24 scene 1,Crop-and-merge,200-240,4203,3.43,1.89
+I24 scene 1,Oracle boxes,80-120,11104,1.52,3.79
+I24 scene 1,Oracle boxes,120-160,11169,0.82,2.34
+I24 scene 1,Oracle boxes,160-200,10720,1.79,1.33
+I24 scene 1,Oracle boxes,200-240,4235,2.66,1.0
+I24 scene 3,Full image @1280,80-120,11854,1.7,1.91
+I24 scene 3,Full image @1280,120-160,10189,1.68,2.36
+I24 scene 3,Full image @1280,160-200,11692,2.73,2.13
+I24 scene 3,Full image @1280,200-240,12592,3.81,4.08
+I24 scene 3,Crop-and-merge,80-120,11843,1.7,1.91
+I24 scene 3,Crop-and-merge,120-160,10711,1.66,2.22
+I24 scene 3,Crop-and-merge,160-200,11691,2.81,2.0
+I24 scene 3,Crop-and-merge,200-240,12635,3.78,3.84
+I24 scene 3,Oracle boxes,80-120,11973,1.05,1.89
+I24 scene 3,Oracle boxes,120-160,11540,0.26,1.68
+I24 scene 3,Oracle boxes,160-200,11832,0.54,1.38
+I24 scene 3,Oracle boxes,200-240,12889,0.62,1.1
+TUMTraf,Full image @1280,0-20,100,5.32,4.95
+TUMTraf,Full image @1280,20-40,489,2.41,3.76
+TUMTraf,Full image @1280,40-60,517,3.12,4.52
+TUMTraf,Full image @1280,60-80,167,5.04,7.56
+TUMTraf,Full image @1280,80-100,42,10.92,7.91
+TUMTraf,Crop-and-merge,0-20,116,4.81,4.62
+TUMTraf,Crop-and-merge,20-40,493,2.42,3.84
+TUMTraf,Crop-and-merge,40-60,519,3.17,4.75
+TUMTraf,Crop-and-merge,60-80,158,5.22,7.95
+TUMTraf,Crop-and-merge,80-100,41,11.03,8.56
+TUMTraf,Oracle boxes,0-20,241,4.97,4.15
+TUMTraf,Oracle boxes,20-40,741,2.18,4.29
+TUMTraf,Oracle boxes,40-60,685,2.88,4.68
+TUMTraf,Oracle boxes,60-80,383,6.08,9.06
+TUMTraf,Oracle boxes,80-100,210,5.75,7.64

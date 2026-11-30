@@ -1,0 +1,29 @@
+dataset,setup,nms,recall,precision,coverage,id_switches
+I24 scene 1 (tuning),Full image @640,per-class (Ultralytics default),0.831,0.745,0.822,264
+I24 scene 1 (tuning),Full image @640,class-agnostic,0.831,0.768,0.82,153
+I24 scene 1 (tuning),Full image @1280,per-class (Ultralytics default),0.962,0.745,0.926,390
+I24 scene 1 (tuning),Full image @1280,class-agnostic,0.962,0.774,0.934,84
+I24 scene 1 (tuning),Full image @1920,per-class (Ultralytics default),0.969,0.74,0.934,404
+I24 scene 1 (tuning),Full image @1920,class-agnostic,0.968,0.769,0.941,77
+I24 scene 1 (tuning),Crop-merge 960px tiles >120m,class-agnostic (merge step),0.966,0.76,0.942,92
+I24 scene 3 (test),Full image @640,per-class (Ultralytics default),0.719,0.951,0.748,275
+I24 scene 3 (test),Full image @640,class-agnostic,0.719,0.974,0.749,101
+I24 scene 3 (test),Full image @1280,per-class (Ultralytics default),0.962,0.908,0.943,528
+I24 scene 3 (test),Full image @1280,class-agnostic,0.961,0.945,0.953,59
+I24 scene 3 (test),Full image @1920,per-class (Ultralytics default),0.973,0.898,0.955,481
+I24 scene 3 (test),Full image @1920,class-agnostic,0.973,0.93,0.965,48
+I24 scene 3 (test),Crop-merge 960px tiles >120m,class-agnostic (merge step),0.968,0.909,0.967,43
+I24 scene 2 (snow),Full image @640,per-class (Ultralytics default),0.635,0.873,0.633,129
+I24 scene 2 (snow),Full image @640,class-agnostic,0.634,0.923,0.636,48
+I24 scene 2 (snow),Full image @1280,per-class (Ultralytics default),0.664,0.804,0.653,257
+I24 scene 2 (snow),Full image @1280,class-agnostic,0.663,0.894,0.659,50
+I24 scene 2 (snow),Full image @1920,per-class (Ultralytics default),0.6,0.77,0.593,275
+I24 scene 2 (snow),Full image @1920,class-agnostic,0.599,0.868,0.598,39
+I24 scene 2 (snow),Crop-merge 960px tiles >120m,class-agnostic (merge step),0.654,0.903,0.654,51
+TUMTraf (short range),Full image @640,per-class (Ultralytics default),0.523,0.653,0.498,120
+TUMTraf (short range),Full image @640,class-agnostic,0.517,0.679,0.485,16
+TUMTraf (short range),Full image @1280,per-class (Ultralytics default),0.549,0.61,0.515,65
+TUMTraf (short range),Full image @1280,class-agnostic,0.544,0.63,0.512,18
+TUMTraf (short range),Full image @1920,per-class (Ultralytics default),0.549,0.565,0.515,85
+TUMTraf (short range),Full image @1920,class-agnostic,0.54,0.605,0.506,15
+TUMTraf (short range),Crop-merge 640px tiles >60m,class-agnostic (merge step),0.552,0.622,0.519,17

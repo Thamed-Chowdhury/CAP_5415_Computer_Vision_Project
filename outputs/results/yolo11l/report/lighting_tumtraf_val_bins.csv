@@ -1,0 +1,61 @@
+config,setup,cond,iou,bin,n,recall
+full640agn,Full image @640,day,0.3000,0-20,33,0.9394
+full640agn,Full image @640,day,0.3000,20-40,185,0.9730
+full640agn,Full image @640,day,0.3000,40-60,364,0.7088
+full640agn,Full image @640,day,0.3000,60-80,64,0.6094
+full640agn,Full image @640,day,0.3000,80-100,50,0.5200
+full640agn,Full image @640,dusk,0.3000,0-20,7,1.0000
+full640agn,Full image @640,dusk,0.3000,20-40,28,1.0000
+full640agn,Full image @640,dusk,0.3000,40-60,47,0.7660
+full640agn,Full image @640,dusk,0.3000,60-80,77,0.6364
+full640agn,Full image @640,dusk,0.3000,80-100,7,0.1429
+full640agn,Full image @640,night,0.3000,0-20,4,0.5000
+full640agn,Full image @640,night,0.3000,20-40,37,0.7027
+full640agn,Full image @640,night,0.3000,40-60,86,0.8023
+full640agn,Full image @640,night,0.3000,60-80,59,0.4407
+full640agn,Full image @640,night,0.3000,80-100,22,0.0909
+cm640o25i640f640r60,Crop-and-merge,day,0.3000,0-20,33,0.9394
+cm640o25i640f640r60,Crop-and-merge,day,0.3000,20-40,185,0.9784
+cm640o25i640f640r60,Crop-and-merge,day,0.3000,40-60,364,0.7995
+cm640o25i640f640r60,Crop-and-merge,day,0.3000,60-80,64,0.5938
+cm640o25i640f640r60,Crop-and-merge,day,0.3000,80-100,50,0.5400
+cm640o25i640f640r60,Crop-and-merge,dusk,0.3000,0-20,7,1.0000
+cm640o25i640f640r60,Crop-and-merge,dusk,0.3000,20-40,28,1.0000
+cm640o25i640f640r60,Crop-and-merge,dusk,0.3000,40-60,47,0.9574
+cm640o25i640f640r60,Crop-and-merge,dusk,0.3000,60-80,77,0.8182
+cm640o25i640f640r60,Crop-and-merge,dusk,0.3000,80-100,7,0.1429
+cm640o25i640f640r60,Crop-and-merge,night,0.3000,0-20,4,0.5000
+cm640o25i640f640r60,Crop-and-merge,night,0.3000,20-40,37,0.7297
+cm640o25i640f640r60,Crop-and-merge,night,0.3000,40-60,86,0.8488
+cm640o25i640f640r60,Crop-and-merge,night,0.3000,60-80,59,0.6780
+cm640o25i640f640r60,Crop-and-merge,night,0.3000,80-100,22,0.4091
+full1280agn,Full image @1280,day,0.3000,0-20,33,0.9394
+full1280agn,Full image @1280,day,0.3000,20-40,185,0.9784
+full1280agn,Full image @1280,day,0.3000,40-60,364,0.8269
+full1280agn,Full image @1280,day,0.3000,60-80,64,0.4375
+full1280agn,Full image @1280,day,0.3000,80-100,50,0.5200
+full1280agn,Full image @1280,dusk,0.3000,0-20,7,1.0000
+full1280agn,Full image @1280,dusk,0.3000,20-40,28,1.0000
+full1280agn,Full image @1280,dusk,0.3000,40-60,47,0.7660
+full1280agn,Full image @1280,dusk,0.3000,60-80,77,0.8312
+full1280agn,Full image @1280,dusk,0.3000,80-100,7,0.1429
+full1280agn,Full image @1280,night,0.3000,0-20,4,0.5000
+full1280agn,Full image @1280,night,0.3000,20-40,37,0.7027
+full1280agn,Full image @1280,night,0.3000,40-60,86,0.8372
+full1280agn,Full image @1280,night,0.3000,60-80,59,0.6610
+full1280agn,Full image @1280,night,0.3000,80-100,22,0.4545
+full1920agn,Full image @1920,day,0.3000,0-20,33,0.9697
+full1920agn,Full image @1920,day,0.3000,20-40,185,0.9784
+full1920agn,Full image @1920,day,0.3000,40-60,364,0.8049
+full1920agn,Full image @1920,day,0.3000,60-80,64,0.5000
+full1920agn,Full image @1920,day,0.3000,80-100,50,0.5400
+full1920agn,Full image @1920,dusk,0.3000,0-20,7,0.5714
+full1920agn,Full image @1920,dusk,0.3000,20-40,28,1.0000
+full1920agn,Full image @1920,dusk,0.3000,40-60,47,0.7660
+full1920agn,Full image @1920,dusk,0.3000,60-80,77,0.7922
+full1920agn,Full image @1920,dusk,0.3000,80-100,7,0.1429
+full1920agn,Full image @1920,night,0.3000,0-20,4,0.5000
+full1920agn,Full image @1920,night,0.3000,20-40,37,0.7027
+full1920agn,Full image @1920,night,0.3000,40-60,86,0.8837
+full1920agn,Full image @1920,night,0.3000,60-80,59,0.6610
+full1920agn,Full image @1920,night,0.3000,80-100,22,0.3636
