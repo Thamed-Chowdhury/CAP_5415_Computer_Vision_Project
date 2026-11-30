@@ -252,18 +252,6 @@ If you use the datasets, cite them according to their license and usage terms:
   155, 104311, 2023.
 - W. Zimmer et al. *TUMTraf V2X Cooperative Perception Dataset.* CVPR 2024.
 
-## Report figures
-
-The report's figures (`report/figures/`) are not included in this repository because many of them contain dataset
-frames. They can be regenerated locally once the datasets are downloaded:
-
-- Appendix images: `python scripts/render_appendix.py`
-- Figure 9 (day, dusk, and night): `python scripts/lighting.py`
-- Figures 1–8: plots produced in `outputs/results/yolo11l/` by `summarize.py`, `analysis.py`, and
-  `render_examples.py`, saved under the file names referenced in `report.md`
-
-The result tables and plots in `outputs/results/` are included.
-
 ## License
 
 The code in this repository is released under the [MIT License](LICENSE). The datasets are not covered by this
