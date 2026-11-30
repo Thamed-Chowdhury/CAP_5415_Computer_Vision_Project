@@ -25,6 +25,7 @@ and the TUMTraf viewer).
 | Tracking + speed | `track_speed.py --ds ... --config C` | `outputs/tracks/<model>/<key>_<config>.csv.gz` |
 | Evaluation | `evaluate.py --ds ... --config C [--conf 0.25]` | `outputs/eval/<model>/<key>_<config>_cXX.json` |
 | Tables + plots | `summarize.py [--oracle] [--configs ...]` | `outputs/results/<model>/` |
+| Recall / precision by distance | `distance_tables.py` (after `summarize.py`, incl. `--suffix _iou30`) | `outputs/results/DISTANCE_PRECISION_RECALL.md`, `outputs/results/yolo11l/distance_precision_recall.csv` |
 | Tuning report | `tune.py --key scene1_p1c1` | printed |
 | Label/video offset | `check_offset.py --scene S --config full1920` | printed |
 | Example frames | `render_examples.py --ds i24:1 --a full640 --b cm640o25i640f640r120` | `outputs/results/<model>/examples/` |

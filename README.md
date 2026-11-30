@@ -90,6 +90,10 @@ In this table:
 - **ID switches** count how often the tracker incorrectly changes a vehicle's identity.
 - **Oracle** replaces detector output with label boxes, showing the best possible result for the later pipeline stages.
 
+Recall and precision for every 20 m distance range, dataset, and setup are listed in
+[outputs/results/DISTANCE_PRECISION_RECALL.md](outputs/results/DISTANCE_PRECISION_RECALL.md) (CSV:
+[distance_precision_recall.csv](outputs/results/yolo11l/distance_precision_recall.csv)).
+
 For the complete analysis, see the [project report](report/report.md). The original proposal is available in
 [docs/proposal.pdf](docs/proposal.pdf).
 
@@ -212,6 +216,7 @@ bash scripts/iou_sweep.sh
 # Create summary tables.
 python scripts/summarize.py --oracle
 python scripts/summarize.py --oracle --suffix _iou30 --keys tumtraf_train_south2
+python scripts/distance_tables.py   # recall / precision by distance -> outputs/results/DISTANCE_PRECISION_RECALL.md
 
 # Run the remaining analyses and generate figures.
 python scripts/analysis.py

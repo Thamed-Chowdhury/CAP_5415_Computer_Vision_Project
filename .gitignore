@@ -23,6 +23,7 @@ data/i24_3d/*
 outputs/*
 !outputs/results/
 outputs/results/*
+!outputs/results/DISTANCE_PRECISION_RECALL.md
 !outputs/results/yolo11l/
 !outputs/results/oracle/
 

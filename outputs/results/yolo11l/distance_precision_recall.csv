@@ -1,0 +1,145 @@
+dataset,iou,setup,config,distance_m,n_labels,recall,n_detections,precision
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,80-100,6155,0.993,6105,0.995
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,100-120,5873,0.982,5901,0.982
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,120-140,5812,0.986,7797,0.728
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,140-160,5773,0.901,7198,0.731
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,160-180,5851,0.994,6192,0.985
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,180-200,6032,0.985,6356,0.979
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,200-220,6234,0.986,6437,0.983
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,220-240,6797,0.969,6571,0.957
+scene3_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,240-260,4273,0.882,2765,0.856
+scene3_p1c1,0.5,Full image @1280,full1280agn,80-100,6155,0.994,6165,0.99
+scene3_p1c1,0.5,Full image @1280,full1280agn,100-120,5873,0.987,5854,0.993
+scene3_p1c1,0.5,Full image @1280,full1280agn,120-140,5812,0.987,5859,0.969
+scene3_p1c1,0.5,Full image @1280,full1280agn,140-160,5773,0.839,6763,0.726
+scene3_p1c1,0.5,Full image @1280,full1280agn,160-180,5851,0.995,6098,0.998
+scene3_p1c1,0.5,Full image @1280,full1280agn,180-200,6032,0.983,6271,0.99
+scene3_p1c1,0.5,Full image @1280,full1280agn,200-220,6234,0.98,6349,0.992
+scene3_p1c1,0.5,Full image @1280,full1280agn,220-240,6797,0.961,6476,0.954
+scene3_p1c1,0.5,Full image @1280,full1280agn,240-260,4273,0.897,2929,0.85
+scene3_p1c1,0.5,Full image @1920,full1920agn,80-100,6155,0.993,6223,0.98
+scene3_p1c1,0.5,Full image @1920,full1920agn,100-120,5873,0.987,5880,0.988
+scene3_p1c1,0.5,Full image @1920,full1920agn,120-140,5812,0.99,6696,0.852
+scene3_p1c1,0.5,Full image @1920,full1920agn,140-160,5773,0.888,7146,0.73
+scene3_p1c1,0.5,Full image @1920,full1920agn,160-180,5851,0.996,6115,0.994
+scene3_p1c1,0.5,Full image @1920,full1920agn,180-200,6032,0.985,6270,0.992
+scene3_p1c1,0.5,Full image @1920,full1920agn,200-220,6234,0.987,6358,0.995
+scene3_p1c1,0.5,Full image @1920,full1920agn,220-240,6797,0.975,6625,0.96
+scene3_p1c1,0.5,Full image @1920,full1920agn,240-260,4273,0.941,2998,0.866
+scene3_p1c1,0.5,Full image @640,full640agn,80-100,6155,0.993,6105,0.995
+scene3_p1c1,0.5,Full image @640,full640agn,100-120,5873,0.982,5829,0.985
+scene3_p1c1,0.5,Full image @640,full640agn,120-140,5812,0.903,5287,0.954
+scene3_p1c1,0.5,Full image @640,full640agn,140-160,5773,0.631,3905,0.953
+scene3_p1c1,0.5,Full image @640,full640agn,160-180,5851,0.88,5522,0.984
+scene3_p1c1,0.5,Full image @640,full640agn,180-200,6032,0.8,5071,0.974
+scene3_p1c1,0.5,Full image @640,full640agn,200-220,6234,0.635,3672,0.97
+scene3_p1c1,0.5,Full image @640,full640agn,220-240,6797,0.305,1829,0.967
+scene3_p1c1,0.5,Full image @640,full640agn,240-260,4273,0.205,499,0.846
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,80-100,5690,0.979,7019,0.799
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,100-120,5637,0.975,6908,0.794
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,120-140,5609,0.972,7030,0.767
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,140-160,5570,0.86,6168,0.81
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,160-180,5550,0.995,7107,0.801
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,180-200,5350,0.994,6966,0.757
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,200-220,4295,0.985,6057,0.541
+scene1_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,220-240,270,0.967,89,0.236
+scene1_p1c1,0.5,Full image @1280,full1280agn,80-100,5690,0.983,6950,0.809
+scene1_p1c1,0.5,Full image @1280,full1280agn,100-120,5637,0.985,6912,0.806
+scene1_p1c1,0.5,Full image @1280,full1280agn,120-140,5609,0.977,6837,0.794
+scene1_p1c1,0.5,Full image @1280,full1280agn,140-160,5570,0.833,5690,0.839
+scene1_p1c1,0.5,Full image @1280,full1280agn,160-180,5550,0.99,6996,0.81
+scene1_p1c1,0.5,Full image @1280,full1280agn,180-200,5350,0.987,6892,0.764
+scene1_p1c1,0.5,Full image @1280,full1280agn,200-220,4295,0.978,5948,0.546
+scene1_p1c1,0.5,Full image @1280,full1280agn,220-240,270,0.918,78,0.244
+scene1_p1c1,0.5,Full image @1920,full1920agn,80-100,5690,0.983,6987,0.806
+scene1_p1c1,0.5,Full image @1920,full1920agn,100-120,5637,0.984,6919,0.805
+scene1_p1c1,0.5,Full image @1920,full1920agn,120-140,5609,0.976,6894,0.78
+scene1_p1c1,0.5,Full image @1920,full1920agn,140-160,5570,0.864,6115,0.818
+scene1_p1c1,0.5,Full image @1920,full1920agn,160-180,5550,0.993,7012,0.813
+scene1_p1c1,0.5,Full image @1920,full1920agn,180-200,5350,0.992,6869,0.765
+scene1_p1c1,0.5,Full image @1920,full1920agn,200-220,4295,0.985,6009,0.546
+scene1_p1c1,0.5,Full image @1920,full1920agn,220-240,270,0.948,86,0.209
+scene1_p1c1,0.5,Full image @640,full640agn,80-100,5690,0.979,7019,0.799
+scene1_p1c1,0.5,Full image @640,full640agn,100-120,5637,0.974,6886,0.797
+scene1_p1c1,0.5,Full image @640,full640agn,120-140,5609,0.894,6129,0.777
+scene1_p1c1,0.5,Full image @640,full640agn,140-160,5570,0.544,3796,0.841
+scene1_p1c1,0.5,Full image @640,full640agn,160-180,5550,0.826,5920,0.82
+scene1_p1c1,0.5,Full image @640,full640agn,180-200,5350,0.814,5561,0.762
+scene1_p1c1,0.5,Full image @640,full640agn,200-220,4295,0.751,4683,0.508
+scene1_p1c1,0.5,Full image @640,full640agn,220-240,270,0.533,54,0.093
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,80-100,2933,0.88,2770,0.943
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,100-120,2895,0.75,2238,0.946
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,120-140,2861,0.757,2597,0.87
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,140-160,2921,0.779,2618,0.863
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,160-180,2989,0.7,2273,0.913
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,180-200,2673,0.586,1612,0.873
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,200-220,2221,0.235,388,0.771
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,220-240,1084,0.01,3,1.0
+scene2_p1c1,0.5,Crop-and-merge (960 px tiles > 120 m),cm960o25i640f640r120,240-260,65,0.0,0,
+scene2_p1c1,0.5,Full image @1280,full1280agn,80-100,2933,0.883,2938,0.885
+scene2_p1c1,0.5,Full image @1280,full1280agn,100-120,2895,0.759,2360,0.918
+scene2_p1c1,0.5,Full image @1280,full1280agn,120-140,2861,0.754,2466,0.903
+scene2_p1c1,0.5,Full image @1280,full1280agn,140-160,2921,0.762,2512,0.883
+scene2_p1c1,0.5,Full image @1280,full1280agn,160-180,2989,0.675,2180,0.911
+scene2_p1c1,0.5,Full image @1280,full1280agn,180-200,2673,0.617,1671,0.905
+scene2_p1c1,0.5,Full image @1280,full1280agn,200-220,2221,0.321,667,0.753
+scene2_p1c1,0.5,Full image @1280,full1280agn,220-240,1084,0.022,14,0.571
+scene2_p1c1,0.5,Full image @1280,full1280agn,240-260,65,0.015,0,
+scene2_p1c1,0.5,Full image @1920,full1920agn,80-100,2933,0.833,2799,0.858
+scene2_p1c1,0.5,Full image @1920,full1920agn,100-120,2895,0.663,2184,0.867
+scene2_p1c1,0.5,Full image @1920,full1920agn,120-140,2861,0.663,2293,0.864
+scene2_p1c1,0.5,Full image @1920,full1920agn,140-160,2921,0.692,2365,0.863
+scene2_p1c1,0.5,Full image @1920,full1920agn,160-180,2989,0.624,1999,0.911
+scene2_p1c1,0.5,Full image @1920,full1920agn,180-200,2673,0.55,1505,0.892
+scene2_p1c1,0.5,Full image @1920,full1920agn,200-220,2221,0.275,603,0.703
+scene2_p1c1,0.5,Full image @1920,full1920agn,220-240,1084,0.016,8,0.75
+scene2_p1c1,0.5,Full image @1920,full1920agn,240-260,65,0.0,0,
+scene2_p1c1,0.5,Full image @640,full640agn,80-100,2933,0.88,2770,0.943
+scene2_p1c1,0.5,Full image @640,full640agn,100-120,2895,0.75,2205,0.957
+scene2_p1c1,0.5,Full image @640,full640agn,120-140,2861,0.74,2391,0.915
+scene2_p1c1,0.5,Full image @640,full640agn,140-160,2921,0.761,2448,0.903
+scene2_p1c1,0.5,Full image @640,full640agn,160-180,2989,0.658,2090,0.93
+scene2_p1c1,0.5,Full image @640,full640agn,180-200,2673,0.539,1461,0.877
+scene2_p1c1,0.5,Full image @640,full640agn,200-220,2221,0.203,340,0.765
+scene2_p1c1,0.5,Full image @640,full640agn,220-240,1084,0.005,0,
+scene2_p1c1,0.5,Full image @640,full640agn,240-260,65,0.0,0,
+tumtraf_train_south2,0.3,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,0-20,279,0.903,417,0.703
+tumtraf_train_south2,0.3,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,20-40,1866,0.937,2076,0.894
+tumtraf_train_south2,0.3,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,40-60,3932,0.83,3567,0.889
+tumtraf_train_south2,0.3,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,60-80,1875,0.762,1571,0.872
+tumtraf_train_south2,0.3,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,80-100,650,0.508,722,0.578
+tumtraf_train_south2,0.3,Full image @1280,full1280agn,0-20,279,0.9,445,0.663
+tumtraf_train_south2,0.3,Full image @1280,full1280agn,20-40,1866,0.938,2054,0.902
+tumtraf_train_south2,0.3,Full image @1280,full1280agn,40-60,3932,0.825,3444,0.898
+tumtraf_train_south2,0.3,Full image @1280,full1280agn,60-80,1875,0.706,1489,0.89
+tumtraf_train_south2,0.3,Full image @1280,full1280agn,80-100,650,0.52,711,0.589
+tumtraf_train_south2,0.3,Full image @1920,full1920agn,0-20,279,0.878,447,0.644
+tumtraf_train_south2,0.3,Full image @1920,full1920agn,20-40,1866,0.937,2081,0.891
+tumtraf_train_south2,0.3,Full image @1920,full1920agn,40-60,3932,0.823,3558,0.864
+tumtraf_train_south2,0.3,Full image @1920,full1920agn,60-80,1875,0.703,1529,0.868
+tumtraf_train_south2,0.3,Full image @1920,full1920agn,80-100,650,0.514,721,0.585
+tumtraf_train_south2,0.3,Full image @640,full640agn,0-20,279,0.903,417,0.703
+tumtraf_train_south2,0.3,Full image @640,full640agn,20-40,1866,0.936,2015,0.914
+tumtraf_train_south2,0.3,Full image @640,full640agn,40-60,3932,0.739,2912,0.961
+tumtraf_train_south2,0.3,Full image @640,full640agn,60-80,1875,0.617,1263,0.895
+tumtraf_train_south2,0.3,Full image @640,full640agn,80-100,650,0.426,596,0.586
+tumtraf_train_south2,0.5,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,0-20,279,0.444,349,0.433
+tumtraf_train_south2,0.5,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,20-40,1866,0.649,1885,0.699
+tumtraf_train_south2,0.5,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,40-60,3932,0.562,3488,0.614
+tumtraf_train_south2,0.5,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,60-80,1875,0.579,1580,0.648
+tumtraf_train_south2,0.5,Crop-and-merge (640 px tiles > 60 m),cm640o25i640f640r60,80-100,650,0.429,722,0.501
+tumtraf_train_south2,0.5,Full image @1280,full1280agn,0-20,279,0.459,375,0.424
+tumtraf_train_south2,0.5,Full image @1280,full1280agn,20-40,1866,0.647,1859,0.698
+tumtraf_train_south2,0.5,Full image @1280,full1280agn,40-60,3932,0.575,3366,0.637
+tumtraf_train_south2,0.5,Full image @1280,full1280agn,60-80,1875,0.518,1495,0.65
+tumtraf_train_south2,0.5,Full image @1280,full1280agn,80-100,650,0.417,711,0.491
+tumtraf_train_south2,0.5,Full image @1920,full1920agn,0-20,279,0.498,406,0.429
+tumtraf_train_south2,0.5,Full image @1920,full1920agn,20-40,1866,0.66,1910,0.693
+tumtraf_train_south2,0.5,Full image @1920,full1920agn,40-60,3932,0.556,3490,0.585
+tumtraf_train_south2,0.5,Full image @1920,full1920agn,60-80,1875,0.518,1543,0.642
+tumtraf_train_south2,0.5,Full image @1920,full1920agn,80-100,650,0.428,721,0.499
+tumtraf_train_south2,0.5,Full image @640,full640agn,0-20,279,0.444,349,0.433
+tumtraf_train_south2,0.5,Full image @640,full640agn,20-40,1866,0.641,1819,0.71
+tumtraf_train_south2,0.5,Full image @640,full640agn,40-60,3932,0.55,2852,0.728
+tumtraf_train_south2,0.5,Full image @640,full640agn,60-80,1875,0.47,1265,0.67
+tumtraf_train_south2,0.5,Full image @640,full640agn,80-100,650,0.358,596,0.51
