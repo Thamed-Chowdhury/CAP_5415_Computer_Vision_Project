@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Recall and precision by distance, for every dataset and the four main inference setups, as one tidy CSV
-and a readable Markdown page (from summarize.py's bins.csv / bins_iou30.csv).
+"""Make tables of recall and precision by distance, for every dataset and the four main setups.
 
-  recall     share of labelled vehicles detected, binned by the vehicle's labelled (true) distance
-  precision  share of detections that match a label, binned by the detection's estimated distance
-             (box bottom-centre mapped to the road); detections outside the labelled region are ignored
+  recall     share of labelled vehicles that were found, grouped by the vehicle's true distance
+  precision  share of detections that match a label, grouped by the detection's estimated distance
+             (bottom-centre of the box mapped to the road). Detections outside the labelled region are ignored.
 
-Thresholds as in the report: I24 IoU >= 0.5 (60-80 m excluded: vehicles cut off by the image bottom); TUMTraf
-IoU >= 0.3 (main) and 0.5, 0-100 m (beyond 100 m most labels are hidden behind a sign gantry).
-Confidence threshold 0.25, YOLO11-l, class-agnostic NMS for the full-image setups.
+Thresholds follow the report. I24 uses IoU >= 0.5 and leaves out 60-80 m, where vehicles are cut off by the image
+bottom. TUMTraf uses IoU >= 0.3 (main) and 0.5, for 0-100 m. Beyond 100 m most TUMTraf labels are hidden behind a
+sign
+gantry. All setups use confidence 0.25 and YOLO11-l. Full-image setups use class-agnostic NMS.
 
-Writes outputs/results/yolo11l/distance_precision_recall.csv and outputs/results/DISTANCE_PRECISION_RECALL.md.
+Input: bins.csv and bins_iou30.csv from summarize.py.
+Output: outputs/results/yolo11l/distance_precision_recall.csv and outputs/results/DISTANCE_PRECISION_RECALL.md.
 Usage: python scripts/distance_tables.py
 """
 import os
@@ -18,14 +19,14 @@ import pandas as pd
 
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(PROJ, "outputs/results")
-SETUPS = {  # config -> label; crop-and-merge config differs per dataset
+SETUPS = {  # setup name -> readable label; crop-and-merge uses different tiles on each dataset
     "full640agn": "Full image @640",
     "cm960o25i640f640r120": "Crop-and-merge (960 px tiles > 120 m)",
     "cm640o25i640f640r60": "Crop-and-merge (640 px tiles > 60 m)",
     "full1280agn": "Full image @1280",
     "full1920agn": "Full image @1920",
 }
-DATASETS = [  # key, title, iou, file suffix, bins kept
+DATASETS = [  # key, title, IoU threshold, file suffix, first and last distance kept
     ("scene3_p1c1", "I24-3D scene 3 (test scene, clear, dense traffic)", 0.5, "", 80, 260),
     ("scene1_p1c1", "I24-3D scene 1 (tuning scene, clear, free-flowing)", 0.5, "", 80, 260),
     ("scene2_p1c1", "I24-3D scene 2 (heavy snow, stress test)", 0.5, "", 80, 260),
@@ -35,10 +36,12 @@ DATASETS = [  # key, title, iou, file suffix, bins kept
 
 
 def lo(b):
+    """Return the lower edge of a bin name, for example 80 for '80-100'."""
     return int(b.split("-")[0])
 
 
 def main():
+    """Build the CSV table, then write the same numbers as a readable Markdown page."""
     rows = []
     for key, title, iou, suf, dmin, dmax in DATASETS:
         B = pd.read_csv(os.path.join(RES, "yolo11l", "bins%s.csv" % suf))
@@ -52,6 +55,7 @@ def main():
     T = pd.DataFrame(rows)
     T.drop(columns="_title").to_csv(os.path.join(RES, "yolo11l", "distance_precision_recall.csv"), index=False)
 
+    # Write the Markdown page: an explanation, then one recall table and one precision table per dataset.
     md = ["# Recall and precision by distance", "",
           "YOLO11-l (COCO, no retraining), confidence ≥ 0.25. Distance bins are 20 m wide.", "",
           "- **Recall:** share of labelled vehicles that were detected, binned by the vehicle's true (labelled) distance.",

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Estimate the label-to-video frame offset of an I24-3D camera from detector output.
+"""Measure the frame offset between the I24-3D labels and the video.
 
-For each window of label frames and each candidate shift k, pair label frame f with video frame f+k and
-take, for every in-mask labelled box, the best IoU with any detection (conf >= 0.4); the median over boxes
-with best IoU > 0.3 (detected vehicles; missed ones carry no timing information) scores the shift. The shift
-with the highest score is reported per window. The ground truth must have been built with --frame-offset 0.
+If the labels are one frame late or early, the label boxes do not line up with the vehicles in the image.
+For each window of frames and each shift k, we pair label frame f with video frame f + k. For every labelled box we
+take the best IoU with any detection (confidence >= 0.4). Boxes with best IoU <= 0.3 are skipped, because missed
+vehicles tell us nothing about timing. The shift with the highest median IoU wins.
+The ground truth must be built with --frame-offset 0 before running this check.
 
-2026-11-18 smoke test (scene 1, frames 0-120, full640): k=+1 gave median IoU 0.78 vs 0.69 at k=0,
-i.e. video frame f+1 shows label frame f.
+Result (scene 1, frames 0-120): k = +1 gave median IoU 0.78, against 0.69 for k = 0.
+So video frame f + 1 shows label frame f.
 
 Usage: python scripts/check_offset.py --scene 1 --config full1920 [--model yolo11l] [--win 300]
 """
@@ -22,6 +23,7 @@ PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def main():
+    """Score every shift in every window of frames and print the best shift."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", type=int, required=True)
     ap.add_argument("--cam", default="p1c1")
@@ -40,6 +42,7 @@ def main():
     by = pd.Series(np.arange(len(d))).groupby(d[:, 0].astype(int)).indices
     shifts = [int(s) for s in a.shifts.split(",")]
     rows = []
+    # Check each window of frames on its own, so a change in offset would show up.
     for w0 in range(0, int(gt.frame.max()) + 1, a.win):
         g = gt[(gt.frame >= w0) & (gt.frame < w0 + a.win)]
         r = {"frames": "%d-%d" % (w0, w0 + a.win - 1)}
@@ -51,10 +54,11 @@ def main():
                     continue
                 best += list(iou_mat(gg[["x1", "y1", "x2", "y2"]].values, d[ix, 1:5]).max(1))
             best = np.asarray(best)
-            best = best[best > 0.3]          # detected vehicles only: misses (e.g. in snow) carry no timing information
+            best = best[best > 0.3]          # detected vehicles only: missed ones tell us nothing about timing
             r[k] = np.median(best) if len(best) >= 50 else np.nan
         if any(np.isnan(r[k]) for k in shifts):
-            continue          # window not fully covered by detections
+            continue          # skip windows without enough detections
+        # The best shift is the one with the highest median IoU.
         r["best"] = max(shifts, key=lambda k: r[k])
         rows.append(r)
     if not rows:

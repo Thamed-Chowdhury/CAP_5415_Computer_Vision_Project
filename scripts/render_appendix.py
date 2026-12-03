@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Example images for the report appendix: one or more per experiment, with bounding boxes.
+"""Make the example images for the report appendix: at least one per experiment, with boxes drawn on the frames.
 
-Colour key used throughout (BGR in OpenCV, named here):
-  green   labelled vehicle that was detected (IoU above the threshold)
-  red     labelled vehicle that was missed
-  blue    detection matched to a label          magenta  false positive (inside the labelled region)
-  grey    ignored detection (outside the labelled region)
-Writes report/figures/appendix/*.jpg|png. Usage: python scripts/render_appendix.py [--only name,name]
+Colours used in every image:
+  green    labelled vehicle that was found (IoU above the threshold)
+  red      labelled vehicle that was missed
+  blue     detection that matches a label
+  magenta  false positive (inside the labelled region)
+  grey     ignored detection (outside the labelled region)
+
+Output: report/figures/appendix/*.jpg and *.png
+Usage: python scripts/render_appendix.py [--only name,name]   (names are the keys of ALL at the end of this file)
 """
 import argparse, os, sys
 import numpy as np
@@ -24,30 +27,36 @@ GREEN, RED, BLUE, MAGENTA, GREY, YELLOW, WHITE, CYAN = (60, 200, 60), (40, 40, 2
 
 
 def cv():
+    """Import OpenCV only when it is needed and return it."""
     import cv2
     return cv2
 
 
 def frame(ds, f):
+    """Read one frame of a dataset."""
     if isinstance(ds, DS.I24):
         return T.read_frame(os.path.join(T.ROOT, "video/scene%d/%s.mp4" % (ds.scene, ds.cam)), f)
     return next(im for k, im in ds.frames(f) if k == f)
 
 
 def dets(ds, cfg, model="yolo11l"):
+    """Load the saved detections of one setup."""
     return np.load(os.path.join(PROJ, "outputs/dets", model, "%s_%s.npz" % (ds.key, cfg)))["dets"]
 
 
 def rect(im, b, col, t=3):
+    """Draw one box on the image."""
     cv().rectangle(im, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), col, t)
 
 
 def text(im, s, xy, col=WHITE, scale=0.9, t=2):
+    """Write text on the image with a dark outline, so it is readable on any background."""
     cv().putText(im, s, (int(xy[0]), int(xy[1])), cv().FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), t + 3)
     cv().putText(im, s, (int(xy[0]), int(xy[1])), cv().FONT_HERSHEY_SIMPLEX, scale, col, t)
 
 
 def title_bar(p, title, h=None):
+    """Add a black bar with a title above an image."""
     h = h or max(44, p.shape[0] // 16)
     bar = np.zeros((h, p.shape[1], 3), np.uint8)
     cv().putText(bar, title, (12, int(h * 0.72)), cv().FONT_HERSHEY_SIMPLEX, h / 48, WHITE, 2)
@@ -55,7 +64,7 @@ def title_bar(p, title, h=None):
 
 
 def key_bar(width, items):
-    """Colour key strip: items = [(colour, label), ...]."""
+    """Make a strip that explains the colours. items is a list of (colour, label)."""
     h = 40
     bar = np.full((h, width, 3), 30, np.uint8)
     x = 12
@@ -71,7 +80,7 @@ KEY_EVAL = [(GREEN, "label detected"), (RED, "label missed"), (BLUE, "detection 
 
 
 def draw_eval(im, ds, gt_f, d_all, st_all, f, label_dist=True, scale=1.0):
-    """Draw labelled boxes coloured by detected/missed and detections coloured by state for frame f."""
+    """Draw the labels (green if found, red if missed) and the detections (coloured by their state) for frame f."""
     for r in gt_f.itertuples():
         if not r.in_mask:
             continue
@@ -86,6 +95,7 @@ def draw_eval(im, ds, gt_f, d_all, st_all, f, label_dist=True, scale=1.0):
 
 
 def evaluated(ds, cfg, iou=0.5, model="yolo11l", conf=0.25):
+    """Load the ground truth and one setup's detections, and match them. Return everything needed for drawing."""
     gt = pd.read_csv(ds.gt_path)
     d = dets(ds, cfg, model)
     tp, _, st, _ = eval_detection(gt, d, conf, iou, ds.mask_full(), ds)
@@ -94,6 +104,7 @@ def evaluated(ds, cfg, iou=0.5, model="yolo11l", conf=0.25):
 
 
 def save(name, im):
+    """Save an image to the appendix folder."""
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(OUT, name)
     s = min(1.0, 2400 / im.shape[1])
@@ -102,6 +113,7 @@ def save(name, im):
 
 
 def crop_far(ds, g, dmin, pad=0.04):
+    """Return a crop box around the labelled vehicles that are at least dmin metres away."""
     gf = g[g.in_mask & (g.dist_m >= dmin)]
     if not len(gf):
         return 0, 0, ds.W, ds.H
@@ -112,7 +124,7 @@ def crop_far(ds, g, dmin, pad=0.04):
 
 # --------------------------------------------------------------------------------------------- experiments
 def a_setups(f=1442):
-    """Same frame, four inference setups (I24 scene 3)."""
+    """The same frame with the four inference setups (I24 scene 3)."""
     ds = DS.get("i24:3")
     im0 = frame(ds, f)
     panels = []
@@ -159,7 +171,7 @@ def a_tiles():
 
 
 def a_nms():
-    """Per-class NMS keeps two boxes (car + truck) on one vehicle; class-agnostic NMS keeps one."""
+    """Per-class NMS keeps two boxes (car and truck) on one vehicle. Class-agnostic NMS keeps one."""
     ds = DS.get("i24:3")
     d0, d1 = dets(ds, "full1280"), dets(ds, "full1280agn")
     d0, d1 = d0[d0[:, 5] >= 0.25], d1[d1[:, 5] >= 0.25]
@@ -200,8 +212,7 @@ def a_nms():
 
 
 def a_offset(f=1000):
-    """Label frame f drawn on video frame f (no shift) and on video frame f+1 (the shift we measured).
-    Scene 1 (free-flowing, ~116 km/h = ~1 m per frame) makes the one-frame shift visible."""
+    """Label frame f drawn on video frame f (no shift) and on video frame f + 1 (the shift we measured)."""
     ds = DS.get("i24:1")
     gt = pd.read_csv(ds.gt_path)
     g = gt[(gt.label_frame == f) & gt.in_mask]
@@ -230,7 +241,7 @@ def a_gantry():
 
 
 def a_snow():
-    """Heavy snow (I24 scene 2): detector finds few vehicles in some stretches."""
+    """Heavy snow (I24 scene 2): in some stretches the detector finds few vehicles."""
     ds = DS.get("i24:2")
     gt, d, st = evaluated(ds, "full1280agn")
     g = gt[gt.in_mask & (gt.frame >= 750) & (gt.frame < 900)]
@@ -242,7 +253,9 @@ def a_snow():
 
 
 def a_tumtraf_iou(f=300):
-    """TUMTraf: projected lidar boxes are looser than the visible vehicle; IoU with the detection printed."""
+    """TUMTraf: boxes made from the lidar labels are larger than the visible vehicle. The IoU with the detection is
+    printed.
+    """
     ds = DS.get("tumtraf:train:south2")
     gt = pd.read_csv(ds.gt_path)
     g = gt[(gt.frame == f) & gt.in_mask]
@@ -264,7 +277,7 @@ def a_tumtraf_iou(f=300):
 
 
 def a_speed(f=1442):
-    """Tracks with estimated vs reference speed (I24 scene 3, crop-and-merge)."""
+    """Tracks with their estimated speed and the reference speed (I24 scene 3, crop-and-merge)."""
     ds = DS.get("i24:3")
     o = pd.read_csv(os.path.join(PROJ, "outputs/eval/yolo11l/obs/scene3_p1c1_cm960o25i640f640r120_c25.csv.gz"))
     tr = pd.read_csv(os.path.join(PROJ, "outputs/tracks/yolo11l/scene3_p1c1_cm960o25i640f640r120.csv.gz"))
@@ -287,7 +300,7 @@ def a_speed(f=1442):
 
 
 def a_point(f=1442):
-    """Bottom-centre vs box centre: which image point is mapped to the road."""
+    """Bottom-centre or box centre: which point of the box is mapped to the road."""
     ds = DS.get("i24:3")
     gt = pd.read_csv(ds.gt_path)
     g = gt[(gt.frame == f) & gt.in_mask & (gt.dist_m < 170)]
@@ -309,7 +322,7 @@ def a_point(f=1442):
 
 
 def a_seq5():
-    """TUMTraf sequence 5: label jitter makes the oracle's speed noisier than the detector's (one vehicle)."""
+    """TUMTraf sequence 5: the labels jitter, so the oracle's speed is noisier than the detector's (one vehicle)."""
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from summarize import SLOTS, INK, INK2, SURF, style
@@ -334,8 +347,7 @@ def a_seq5():
 
 
 def a_gt_check():
-    """Ground-truth 2D boxes from the projected 3D labels, with the labelled-region outline (I24) and the
-    3D labels drawn into the TUMTraf camera (calibration check)."""
+    """Ground-truth 2D boxes made from the 3D labels, with the outline of the labelled region."""
     cv2 = cv()
     for src, name in (("outputs/gt_check/scene3_f900_far.jpg", "A_gt_boxes_i24_scene3.jpg"),
                       ("outputs/calib_check/train_f400_s110_camera_basler_south2_8mm.jpg", "A_gt_boxes_tumtraf_3d.jpg")):
@@ -345,8 +357,7 @@ def a_gt_check():
 
 
 def a_lighting(frames=None, cfg="full1280agn", shift=0.5):
-    """TUMTraf south2 day / dusk / night (lighting.py), full image @1280, IoU 0.3: one frame per condition, plus
-    the night frame with its labels moved +0.5 s (recording 9's label/image offset)."""
+    """TUMTraf day, dusk and night (full image @1280, IoU 0.3): one frame per condition."""
     ds = DS.get("tumtraf:train:south2")
     gt0 = pd.read_csv(ds.gt_path)
     gs = pd.read_csv(ds.gt_path.replace("_gt.csv.gz", "_gt_ts%g.csv.gz" % shift))
@@ -375,6 +386,7 @@ def a_lighting(frames=None, cfg="full1280agn", shift=0.5):
     save("A_day_dusk_night_tumtraf.jpg", np.concatenate([grid, key_bar(grid.shape[1], KEY_EVAL)], 0))
 
 
+# Name of each figure -> the function that draws it. Use these names with --only.
 ALL = dict(setups=a_setups, tiles=a_tiles, nms=a_nms, offset=a_offset, gantry=a_gantry, snow=a_snow,
            tumtraf_iou=a_tumtraf_iou, speed=a_speed, point=a_point, seq5=a_seq5, gt=a_gt_check,
            lighting=a_lighting)
@@ -388,5 +400,5 @@ if __name__ == "__main__":
             continue
         try:
             fn()
-        except Exception as e:      # keep going; report which figure failed
+        except Exception as e:      # if one figure fails, report it and go on with the others
             print("FAILED", n, type(e).__name__, e)

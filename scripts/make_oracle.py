@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Oracle "detections": the ground-truth 2D boxes written in the detector's output format, so that the same
-tracker and speed estimator can be run on perfect boxes (report Section 6.4).
+"""Make "oracle" detections: the ground-truth boxes saved in the same format as the detector output.
 
-Rows used: I24, every labelled box; TUMTraf, vehicle classes (car, van, emergency vehicle, truck, bus,
-motorcycle; not trailer, pedestrian or bicycle) with a non-empty box in the image. Confidence 1, class 2 (car).
-No noise is added. Runtime is recorded as 0 ms.
+We run the same tracker and speed estimator on these perfect boxes. The error that remains comes from the speed
+method itself, not from the detector.
 
-Output: outputs/dets/<model>/<key>_gt.npz (default model name "oracle"), then as for a detector:
+Boxes used: on I24, every labelled box. On TUMTraf, vehicle classes only (car, van, emergency vehicle, truck, bus,
+motorcycle) with a box inside the image. Every box gets confidence 1 and class 2 (car). No noise is added.
+The runtime is saved as 0 ms.
+
+Output: outputs/dets/<model>/<key>_gt.npz (model name "oracle" by default). Then run it like a detector:
   python scripts/track_speed.py --ds i24:3 --config gt --model oracle
   python scripts/evaluate.py    --ds i24:3 --config gt --model oracle
 Usage: python scripts/make_oracle.py --ds i24:3 [--model oracle]
@@ -23,16 +25,19 @@ TUMTRAF_VEHICLES = ["CAR", "VAN", "EMERGENCY_VEHICLE", "TRUCK", "BUS", "MOTORCYC
 
 
 def main():
+    """Load the ground truth, keep the boxes described above, and save them as detections."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--ds", required=True, help="dataset spec: i24:1 | i24:2 | i24:3 | tumtraf:train:south2")
     ap.add_argument("--model", default="oracle", help="output folder name under outputs/dets/")
     a = ap.parse_args()
     ds = DS.get(a.ds)
     gt = pd.read_csv(ds.gt_path)
+    # Keep only boxes with a real size (not empty).
     keep = (gt.x2 > gt.x1) & (gt.y2 > gt.y1)
     if isinstance(ds, DS.TumTraf):
         keep &= gt["class"].isin(TUMTRAF_VEHICLES)
     g = gt[keep]
+    # Same columns as the detector output: frame, x1, y1, x2, y2, confidence, class.
     dets = np.c_[g.frame, g.x1, g.y1, g.x2, g.y2, np.ones(len(g)), np.full(len(g), 2)].astype(np.float32)
     od = os.path.join(PROJ, "outputs/dets", a.model)
     os.makedirs(od, exist_ok=True)

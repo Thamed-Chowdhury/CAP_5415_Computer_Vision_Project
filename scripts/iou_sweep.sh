@@ -1,5 +1,6 @@
 #!/bin/bash
-# Evaluate every dataset x config (incl. the oracle) at several IoU thresholds, saving per-observation tables.
+# Evaluate every dataset and every setup (and the oracle) at several IoU thresholds.
+# The per-observation tables are saved too.
 # Usage: bash scripts/iou_sweep.sh [ious] [conf]
 set -uo pipefail
 cd "$(dirname "$0")/.."

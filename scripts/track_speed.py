@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Track saved detections with Ultralytics ByteTrack and estimate each track's speed.
+"""Track the saved detections with ByteTrack and estimate the speed of each track.
 
-Per frame: detections (outputs/dets/...) -> BYTETracker -> track boxes. Per track: box bottom-centre
--> road plane (i24_tools.im_to_road: homography + curvature) -> x(t) with the camera's corrected
-timestamps -> speed = |slope| of a least-squares line over +-W/2 s (same estimator and window as the
-reference speed in build_gt.py). A speed is valid only if the window holds >= MIN_N track points
-spanning >= 0.6 W, so short or fragmented tracks give no estimate (this defines coverage).
+Steps for each frame:
+  1. Pass the detections to ByteTrack. It links boxes of the same vehicle over time.
+  2. Take the bottom-centre of each box. This is where the vehicle touches the road.
+  3. Map that point to road coordinates in metres with the calibration.
+For each track, the speed at a moment is the slope of a straight line fitted to the road positions within +-0.5 s.
+This is the same rule as the reference speed in build_gt.py.
+A speed is given only if the window has enough positions that cover at least 0.6 s.
+Short or broken tracks therefore get no speed. This defines speed coverage.
 
-Output: outputs/tracks/<model>/scene{S}_{cam}_{config}.csv.gz with
-  frame, t, tid, x1, y1, x2, y2, score, cls, rx, ry (ground, metres), v_kmh (NaN if not valid)
-and the tracking time per frame in ms printed.
+Output: outputs/tracks/<model>/<key>_<config>.csv.gz with
+  frame, t, tid (track id), x1, y1, x2, y2, score, cls, rx, ry (road position in metres), v_kmh (NaN if no speed)
+The tracker time per frame is also saved.
 
 Usage: python scripts/track_speed.py --scene 1 --config full640 [--tracker bytetrack.yaml] [--win 1.0]
 """
@@ -25,6 +28,7 @@ PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def make_tracker(cfg_name, frame_rate=30):
+    """Create a new Ultralytics tracker (ByteTrack by default) with its default settings."""
     from ultralytics.utils import IterableSimpleNamespace, YAML
     from ultralytics.utils.checks import check_yaml
     from ultralytics.trackers.track import TRACKER_MAP
@@ -33,8 +37,11 @@ def make_tracker(cfg_name, frame_rate=30):
 
 
 def run_tracker(dets, n_frames, tracker_cfg, seq=None, im_hw=(2160, 3840)):
-    """Track frame by frame; a new tracker is started whenever seq[frame] changes (TUMTraf sequences).
-    Track ids are made unique across sequences (seq * 100000 + id)."""
+    """Run the tracker frame by frame and return the track boxes and the time per frame.
+
+    TUMTraf has several separate sequences. The tracker restarts at the start of each one.
+    Track ids are made unique across sequences (sequence * 100000 + id).
+    """
     from ultralytics.engine.results import Boxes
     trk, cur = make_tracker(tracker_cfg), None
     by_f = {int(f): i for f, i in pd.Series(np.arange(len(dets))).groupby(dets[:, 0].astype(int)).groups.items()} if len(dets) else {}
@@ -46,6 +53,7 @@ def run_tracker(dets, n_frames, tracker_cfg, seq=None, im_hw=(2160, 3840)):
             trk, cur = make_tracker(tracker_cfg), seq[f]
         b = Boxes(d.astype(np.float32), im_hw)
         s = time.perf_counter()
+        # The tracker returns one row per tracked box: x1, y1, x2, y2, id, score, class, index.
         out = trk.update(b, None)        # [M, 8] x1,y1,x2,y2,id,score,cls,idx
         ms.append((time.perf_counter() - s) * 1e3)
         for o in out:
@@ -55,8 +63,12 @@ def run_tracker(dets, n_frames, tracker_cfg, seq=None, im_hw=(2160, 3840)):
 
 
 def add_speed(tr, ds, win, min_n, point="bottom"):
-    """Bottom-centre -> ground (metres); speed from local linear fits over +-win/2 s:
-    'along' = |dx/dt| (I24, x runs along the road), '2d' = |(dx/dt, dy/dt)| (TUMTraf intersection)."""
+    """Add road positions and speeds to the track table.
+
+    The bottom-centre of each box is mapped to the road (or the box centre, for the ablation study).
+    The speed is the slope of a line fitted over a window of `win` seconds.
+    'along' uses only the direction along the road (I24). '2d' uses both directions (TUMTraf).
+    """
     tr["t"] = ds.timestamps()[tr.frame.values]
     # 'bottom' = bottom-centre of the box (closest box point to the road; the default);
     # 'center' = box centre (ablation: it is above the road, so the ground homography misplaces it)
@@ -73,6 +85,7 @@ def add_speed(tr, ds, win, min_n, point="bottom"):
 
 
 def main():
+    """Read the options, track the detections, add speeds, and save the result."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", type=int, default=None, help="I24-3D scene (or use --ds)")
     ap.add_argument("--cam", default="p1c1")

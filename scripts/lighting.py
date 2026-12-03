@@ -1,28 +1,25 @@
 #!/usr/bin/env python3
-"""Day vs dusk vs night: detection, coverage and speed error by distance, per lighting condition.
+"""Compare day, dusk and night: detection, speed coverage and speed error by distance.
 
-Only TUMTraf-V2X has low-light footage. Its south2 train split holds 10 recordings: 0-6 on 2023-07-06 at
-08:42-09:05 (day) and 7-9 on 2023-10-23 at 18:17-18:32, after sunset. The condition of each recording
-comes from the sun's elevation at the site (NOAA approximation) and the image brightness:
-  day    sun > 6 deg
-  dusk   sun 0 to -6 deg (civil twilight) and mean image brightness > 30/255: sky still light, headlights on
-  night  darker than that: here recording 9 (sun about -4 deg, but the camera image is already dark,
-         brightness 17/255, with long exposure and motion blur), which is the darkest footage available
-The I24-3D scenes are all daytime (15:58, 09:00 snow, 08:26 local), so I24 only contributes the
-day-time reference (sun elevation and brightness are tabulated for completeness).
+Only TUMTraf-V2X has low-light video. Its south2 training split has 10 recordings.
+Recordings 0-6 were made on 2023-07-06 in the morning (day). Recordings 7-9 were made on 2023-10-23 after sunset.
+Each recording gets a light condition from the height of the sun at the site and from the image brightness:
+  day    the sun is more than 6 degrees above the horizon
+  dusk   the sun is 0 to 6 degrees below the horizon, and the image is still fairly bright (above 30 of 255)
+  night  darker than dusk. This is recording 9: the image is dark (17 of 255) and blurred by long exposure.
+All I24-3D scenes were filmed in daylight, so I24 only gives a daytime reference.
 
-Detection uses the saved detections and the same matching as evaluate.py (IoU 0.3 main for TUMTraf, 0.5
-alongside); speed uses the saved tracks (moving vehicles >= 10 km/h). Recall confidence intervals come
-from a bootstrap over vehicles (labels of one vehicle are strongly correlated). Because the conditions
-have different distance mixes, recall is also standardised to the night distance mix
-(sum_b recall_day[b] * n_night[b] / n_night), over 0-100 m and over 0-80 m (beyond 80 m the dusk and
-night recordings have only 3-6 vehicles, at other image positions than by day).
+Detection uses the saved detections and the same matching as evaluate.py (IoU 0.3 is the main threshold here;
+0.5 is also shown). Speed uses the saved tracks and moving vehicles only (>= 10 km/h).
+Confidence intervals for recall come from resampling whole vehicles (bootstrap), because the labels of one vehicle
+are strongly related. The conditions have different mixes of distances, so recall is also re-weighted to the night
+distance mix, over 0-100 m and over 0-80 m. Beyond 80 m there are only 3-6 vehicles at dusk and at night.
 
-The val split (100 frames held out from the same 10 recordings, 0.1 s from a train frame; not
-independent) is evaluated as a consistency check if its detections exist (tumtraf_val.sbatch).
+The val split (100 frames from the same 10 recordings) is used as an extra check if its detections exist.
+It is not independent from the train split.
 
 Usage: python scripts/lighting.py
-Writes outputs/results/yolo11l/report/lighting_*.csv and report/figures/fig9_day_night_tumtraf.png.
+Output: outputs/results/yolo11l/report/lighting_*.csv and report/figures/fig9_day_night_tumtraf.png.
 """
 import os, sys, datetime, zoneinfo
 import numpy as np
@@ -40,12 +37,12 @@ CONFIGS = [("full640agn", "Full image @640"), ("cm640o25i640f640r60", "Crop-and-
            ("full1280agn", "Full image @1280"), ("full1920agn", "Full image @1920")]
 CONDS = ["day", "dusk", "night"]
 SITE = {"tumtraf": (48.241, 11.648, "Europe/Berlin"), "i24": (36.05, -86.62, "America/Chicago")}
-EDGES = list(range(0, 101, 20))   # TUMTraf conclusions stop at 100 m (gantry beyond, Section 5.6)
+EDGES = list(range(0, 101, 20))   # stop at 100 m: beyond it most TUMTraf labels are hidden by a sign gantry
 rng = np.random.default_rng(0)
 
 
 def sun_elevation(t, lat, lon):
-    """Solar elevation (deg) at unix time t, NOAA low-precision formula (error < 0.5 deg)."""
+    """Return the height of the sun in degrees at unix time t, with the NOAA short formula (error < 0.5 degree)."""
     d = datetime.datetime.fromtimestamp(t, datetime.timezone.utc)
     doy = d.timetuple().tm_yday; hr = d.hour + d.minute / 60 + d.second / 3600
     g = 2 * np.pi / 365 * (doy - 1 + (hr - 12) / 24)
@@ -58,12 +55,14 @@ def sun_elevation(t, lat, lon):
 
 
 def condition(sun, bright):
+    """Return 'day', 'dusk' or 'night' from the sun height and the image brightness."""
     if sun > 6:
         return "day"
     return "dusk" if bright > 30 else "night"
 
 
 def brightness(ds, frames, mask):
+    """Return the mean brightness (0-255) of the labelled region in the given frames."""
     import cv2
     out = {}
     for f, im in ds.frames(max(frames)):
@@ -74,6 +73,7 @@ def brightness(ds, frames, mask):
 
 
 def tumtraf_conditions(ds, gt):
+    """Return one row per recording with its start time, sun height, brightness and light condition."""
     lat, lon, tz = SITE["tumtraf"]
     mask = ds.mask_full()
     fr = gt.groupby("frame").agg(seq=("seq", "first"), t=("t", "first"))
@@ -90,7 +90,7 @@ def tumtraf_conditions(ds, gt):
 
 
 def boot_recall(G, n=1000):
-    """95% CI of recall, resampling vehicles."""
+    """Return the 95% confidence interval of recall. Whole vehicles are resampled."""
     by = G.groupby("id").tp.agg(["sum", "size"]).values
     if len(by) < 2:
         return np.nan, np.nan
@@ -100,6 +100,10 @@ def boot_recall(G, n=1000):
 
 
 def eval_split(ds, gt, cond_of_frame, iou, speed=True, oracle=True):
+    """Evaluate every setup (and the oracle) separately for day, dusk and night.
+
+    Returns a summary table, a table by distance bin, and the ground truth with the condition added.
+    """
     mask = ds.mask_full()
     gt = gt.copy()
     gt["cond"] = gt.frame.map(cond_of_frame)
@@ -164,14 +168,14 @@ def eval_split(ds, gt, cond_of_frame, iou, speed=True, oracle=True):
 
 
 def standardised(bins, summ):
-    """Day and dusk recall re-weighted to the night distance mix (removes the distance-mix confound)."""
+    """Re-weight day and dusk recall to the night mix of distances, so the conditions can be compared fairly."""
     rows = []
     for (cfg, iou), b in bins[bins.config != "gt"].groupby(["config", "iou"]):
         w = b[b.cond == "night"].set_index("bin").n
         for c in b.cond.unique():
             rc = b[b.cond == c].set_index("bin").recall.reindex(w.index)
             ok = rc.notna()
-            k = ok & w.index.isin(["0-20", "20-40", "40-60", "60-80"])   # beyond 80 m too few low-light vehicles
+            k = ok & w.index.isin(["0-20", "20-40", "40-60", "60-80"])   # beyond 80 m there are too few low-light vehicles
             rows.append(dict(config=cfg, iou=iou, cond=c,
                              recall_night_mix=float((rc[ok] * w[ok]).sum() / w[ok].sum()),
                              recall_night_mix_0_80=float((rc[k] * w[k]).sum() / w[k].sum())))
@@ -179,6 +183,7 @@ def standardised(bins, summ):
 
 
 def i24_reference():
+    """Return the start time, sun height and brightness of the three I24 scenes. All are daytime."""
     import cv2
     lat, lon, tz = SITE["i24"]
     rows = []
@@ -194,8 +199,10 @@ def i24_reference():
 
 
 def plot(bins, summ, ms, path):
-    """(a) recall vs distance, (b) moving vs stopped recall, (c) label time-shift sweep, (d) speed error;
-    full image @1280, IoU 0.3."""
+    """Draw the lighting figure (full image @1280, IoU 0.3):
+    (a) recall by distance, (b) stopped vs moving vehicles, (c) recall when the labels are shifted in time,
+    (d) speed error.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -236,14 +243,17 @@ def plot(bins, summ, ms, path):
     fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
 
 
+# Time shifts (seconds) tried for the labels.
 SHIFTS = (-0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8)
-NIGHT_SHIFT = 0.5   # recording 9's labels lag its images by about 0.5 s (motion_and_shift)
+NIGHT_SHIFT = 0.5   # recording 9's labels are about 0.5 s behind its images (found by motion_and_shift)
 
 
 def motion_and_shift(ds, gt, cof):
-    """Recall of moving (>= 10 km/h) vs stopped vehicles per condition, and how it changes when the labels
-    are moved in time (GT rebuilt with build_gt_tumtraf.py --time-shift S --out-suffix _tsS; the
-    labelled-region flags of the unshifted GT are kept so every shift scores the same labels)."""
+    """Recall of moving and stopped vehicles in each condition, when the labels are shifted in time.
+
+    The shifted ground truth is built with build_gt_tumtraf.py --time-shift S --out-suffix _tsS.
+    The labelled-region flags of the unshifted ground truth are kept, so every shift scores the same labels.
+    """
     mask = ds.mask_full()
     rows = []
     for sh in SHIFTS:
@@ -251,6 +261,7 @@ def motion_and_shift(ds, gt, cof):
         if not os.path.exists(p):
             print("missing", p); continue
         g0 = pd.read_csv(p)
+        # The shifted table must have the same rows in the same order.
         assert len(g0) == len(gt) and g0.uuid.equals(gt.uuid) and g0.frame.equals(gt.frame)
         g0["in_mask"] = gt.in_mask.values
         g0["cond"] = g0.frame.map(cof)
@@ -272,9 +283,11 @@ def motion_and_shift(ds, gt, cof):
 
 
 def night_corrected(ds, gt, cof, shift=NIGHT_SHIFT):
-    """Night recording(s) re-scored with labels moved by `shift` s (the sync fix found by the sweep).
-    Only the 2D boxes change; reference speeds and distances are kept. No oracle (its tracks are built
-    from the unshifted boxes)."""
+    """Score the night recording again with its labels moved forward by `shift` seconds.
+
+    This fixes the label delay found by the sweep. Only the 2D boxes change. Speeds and distances stay the same.
+    There is no oracle here, because its tracks were built from the unshifted boxes.
+    """
     p = ds.gt_path.replace("_gt.csv.gz", "_gt_ts%g.csv.gz" % shift)
     gs = pd.read_csv(p)
     assert len(gs) == len(gt) and gs.uuid.equals(gt.uuid)
@@ -293,6 +306,7 @@ def night_corrected(ds, gt, cof, shift=NIGHT_SHIFT):
 
 
 def main():
+    """Run the parts chosen with --parts, save the tables, and draw the figure."""
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--parts", default="main,motion,val,i24", help="comma list of: main, motion, val, i24")
@@ -301,6 +315,7 @@ def main():
     ds = DS.TumTraf("train", "south2")
     gt = pd.read_csv(ds.gt_path)
     seqs, fr = tumtraf_conditions(ds, gt)
+    # Light condition of every frame.
     cof = fr.seq.map(seqs.set_index("seq").condition)
     print(seqs.to_string(index=False))
     seqs.to_csv(os.path.join(OUT, "lighting_tumtraf_sequences.csv"), index=False)
@@ -329,7 +344,7 @@ def main():
         ms = pd.read_csv(os.path.join(OUT, "lighting_tumtraf_motion_shift.csv"), dtype={"seq": str})
         plot(B, S, ms, os.path.join(FIG, "fig9_day_night_tumtraf.png"))
 
-    # consistency check on the val frames (detection only)
+    # extra check on the val frames (detection only)
     if "val" in parts and os.path.exists(os.path.join(PROJ, "outputs/dets", MODEL, "tumtraf_val_south2_full640agn.npz")):
         dv = DS.TumTraf("val", "south2")
         gv = pd.read_csv(dv.gt_path)

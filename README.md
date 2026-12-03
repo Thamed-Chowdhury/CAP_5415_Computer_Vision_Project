@@ -223,6 +223,7 @@ python scripts/analysis.py
 python scripts/point_ablation.py
 python scripts/lighting.py
 python scripts/render_appendix.py
+python scripts/make_pipeline_figure.py   # overall pipeline figure (Figure 1)
 
 # Render report/report.html.
 python scripts/render_report.py

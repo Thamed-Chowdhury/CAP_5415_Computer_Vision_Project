@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Collect outputs/eval/<model>/*.json into tables and distance plots.
+"""Collect the evaluation files (outputs/eval/<model>/*.json) into tables and plots.
 
-Writes to outputs/results/<model>/:
-  summary.csv               one row per (scene, config): overall recall/precision/coverage/MAE/runtime
-  bins.csv                  one row per (scene, config, distance bin)
-  <key>_vs_distance.png     recall, speed MAE, coverage vs distance (small multiples, shared x)
-  <key>_tradeoff.png        far-range recall (last 4 distance bins) vs detector time per frame
+Output in outputs/results/<model>/:
+  summary.csv              one row per dataset and setup: recall, precision, coverage, speed error, runtime
+  bins.csv                 one row per dataset, setup and distance bin
+  <key>_vs_distance.png    recall, speed error and coverage against distance
+  <key>_tradeoff.png       recall in the 4 farthest bins against detector time per frame
+
 Usage: python scripts/summarize.py [--model yolo11l] [--conf 25] [--configs a,b,c] [--oracle]
 """
 import argparse, glob, json, os
@@ -13,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# validated default categorical palette, fixed slot order (dataviz references/palette.md)
+# colour palette; each setup always uses the same colour
 SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*"]
 INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
@@ -21,7 +22,7 @@ BINS_MAIN = ["80-100", "100-120", "120-140", "140-160", "160-180", "180-200", "2
 
 
 def label(c):
-    """Plot label. '<config>agn' = the same detections with class-agnostic NMS (the main setting)."""
+    """Return a readable name for a setup. A name ending in 'agn' is the same setup with class-agnostic NMS."""
     if c.endswith("agn"):
         c = c[:-3]
     if c.startswith("full"):
@@ -39,7 +40,9 @@ def label(c):
 
 
 def load(model, conf, suffix=""):
-    """Main evaluation files <key>_<config><suffix>_cXX.json (suffix e.g. '_iou30')."""
+    """Load all main evaluation files. The suffix selects a variant, for example '_iou30'. Return the summary and
+    per-bin tables.
+    """
     rows, bins = [], []
     for p in sorted(glob.glob(os.path.join(PROJ, "outputs/eval", model, "*%s_c%02d.json" % (suffix, conf)))):
         r = json.load(open(p))
@@ -56,6 +59,7 @@ def load(model, conf, suffix=""):
 
 
 def style(ax):
+    """Apply the common plot style: light background, no top and right borders, light grid."""
     ax.set_facecolor(SURF)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -66,25 +70,27 @@ def style(ax):
 
 
 def main_bins(B, key):
-    """I24: 80-260 m (60-80 m excluded, boxes cut off at the image bottom); other datasets: all bins."""
+    """Return the distance bins to plot. I24 uses 80-260 m; the 60-80 m bin is left out because vehicles are cut off
+    there.
+    """
     if key.startswith("scene"):
         return BINS_MAIN
     bs = list(dict.fromkeys(B[B.key == key].bin))
     return sorted(bs, key=lambda b: int(b.split("-")[0]))
 
 
+# Fixed colour slot for each full-image setup.
 ROLE_SLOT = {"full640": 0, "full1280": 2, "full1920": 3}
 
 
 def slot(c):
-    """Colour slot by role, so a colour means the same thing on every dataset: full640 = baseline (1),
-    crop-and-merge = 2, full1280 = 3, full1920 = 4, anything else = 5+."""
+    """Return the colour slot of a setup. Each setup keeps the same colour in every plot."""
     c = c[:-3] if c.endswith("agn") else c
     return ROLE_SLOT.get(c, 1 if c.startswith("cm") else 4)
 
 
 def series_for(S, configs, key):
-    """Configs present for this dataset, keeping only the first crop-and-merge variant listed."""
+    """Return the setups that exist for this dataset. Only the first crop-and-merge variant is kept."""
     have = set(S[S.key == key].config)
     out, cm = [], False
     for c in configs:
@@ -94,11 +100,12 @@ def series_for(S, configs, key):
 
 
 def plot_scene(S, B, configs, out, scene, oracle):
+    """Plot recall, speed error and speed coverage against distance for one dataset."""
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     i24 = scene.startswith("scene")
-    # TUMTraf: most labelled vehicles are stopped at the lights, so the speed error is shown for moving
-    # vehicles (reference >= 10 km/h) only; on I24 nearly all vehicles move and the two are identical.
+    # On TUMTraf most vehicles wait at the lights. So we show the speed error of moving vehicles only
+    # (>= 10 km/h). On I24 almost all vehicles move, so both numbers are the same.
     mae_k, mae_t = ("mae", "Speed MAE (km/h)") if i24 else ("mae_moving", "Speed MAE, moving vehicles (km/h)")
     panels = [("recall", "Detection recall", (0, 1.02)), (mae_k, mae_t, None), ("coverage", "Speed coverage", (0, 1.02))]
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.9), facecolor=SURF)
@@ -134,6 +141,7 @@ def plot_scene(S, B, configs, out, scene, oracle):
 
 
 def plot_tradeoff(S, B, configs, out, scene):
+    """Plot far-range recall against detector time per frame for one dataset."""
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=(6.2, 4.2), facecolor=SURF)
@@ -144,13 +152,14 @@ def plot_tradeoff(S, B, configs, out, scene):
         r = S[(S.key == scene) & (S.config == c)]
         b = B[(B.key == scene) & (B.config == c) & B.bin.isin(far_bins)]
         if len(r) and len(b):
+            # Far-range recall = recall over the far bins, weighted by the number of labels in each bin.
             pts.append((c, float(r.det_ms_median.iloc[0]), (b.recall * b.n).sum() / b.n.sum()))
     pts.sort(key=lambda p: p[1])
     for k, (c, ms, far) in enumerate(pts):
         i = slot(c)
         ax.scatter(ms, far, s=70, color=SLOTS[i], marker=MARKERS[i], edgecolor=SURF, linewidth=1.5,
                    label=label(c), zorder=3)
-        # alternate label above/below so neighbouring points do not collide
+        # put labels above and below in turn, so they do not overlap
         ax.annotate(label(c), (ms, far), xytext=(7, 7 if k % 2 == 0 else -13), textcoords="offset points",
                     fontsize=8, color=INK2)
     if pts:
@@ -163,6 +172,7 @@ def plot_tradeoff(S, B, configs, out, scene):
 
 
 def main():
+    """Read the options, write the tables, and draw the plots for every dataset."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="yolo11l")
     ap.add_argument("--conf", type=int, default=25)

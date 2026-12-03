@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Project TUMTraf-V2X 3D labels (s110_lidar_ouster_south frame) into the roadside
-cameras with the dev-kit calibration, and save overlay images for a visual check.
+"""Check the TUMTraf-V2X camera calibration by drawing the 3D labels on the camera images.
 
-  python scripts/check_calibration.py --split train --frames 0 400 799
+The labels are in the coordinate frame of the south lidar (s110_lidar_ouster_south). We project the 3D boxes into
+each
+roadside camera with the calibration from the dataset's development kit, and save the images. If the boxes sit on
+the vehicles, the calibration is right.
+
+Usage: python scripts/check_calibration.py --split train --frames 0 400 799
 """
 import argparse, glob, json, os
 import numpy as np
@@ -12,7 +16,7 @@ PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = PROJ + "/data/tumtraf_v2x"
 CALIB = PROJ + "/third_party/devkit/calib"
 LABELS = "labels_point_clouds/s110_lidar_ouster_south_and_vehicle_lidar_robosense_registered"
-CAMS = {  # camera -> calibration file (the R4 file exists only for south1)
+CAMS = {  # camera -> calibration file (only south1 has a separate R4 file)
     "s110_camera_basler_south1_8mm": "s110_camera_basler_south1_8mm_R4.json",
     "s110_camera_basler_south2_8mm": "s110_camera_basler_south2_8mm.json",
     "s110_camera_basler_north_8mm": "s110_camera_basler_north_8mm.json",
@@ -24,8 +28,8 @@ COLORS = {"CAR": "lime", "VAN": "cyan", "TRUCK": "orange", "TRAILER": "yellow",
           "BUS": "red", "PEDESTRIAN": "magenta", "BICYCLE": "blue", "MOTORCYCLE": "blue"}
 
 
-# south1 was re-aimed for R04 (TUMTraf-V2X). Its calib JSON still holds the R02 (TUMTraf-I)
-# matrix; the R04 one is hard-coded in devkit src/utils/vis_utils.py get_projection_matrix().
+# The south1 camera was moved for release R04 (TUMTraf-V2X). Its calibration file still holds the old matrix
+# from release R02. The correct R04 matrix is written in the dev kit (src/utils/vis_utils.py), so we copy it here.
 SOUTH1_R04_K = np.array([[-1301.42, 0, 940.389], [0, -1299.94, 674.417], [0, 0, 1]])
 SOUTH1_R04_E = np.array([[-0.41205, 0.910783, -0.0262516, 15.0787],
                          [0.453777, 0.230108, 0.860893, 2.52926],
@@ -33,10 +37,14 @@ SOUTH1_R04_E = np.array([[-0.41205, 0.910783, -0.0262516, 15.0787],
 
 
 def lidar_to_cam_P(cam):
+    """Return the 3x4 matrix that projects lidar points into the image of one camera.
+
+    Return None if the development kit has no such matrix for this camera.
+    """
     if cam == "s110_camera_basler_south1_8mm":
         return SOUTH1_R04_K @ SOUTH1_R04_E
     f = os.path.join(CALIB, CAMS[cam])
-    if not os.path.exists(f):   # no dev-kit clone: use the saved projection (identical for the south cameras)
+    if not os.path.exists(f):   # no dev kit: use our saved copy of the matrix (same values for the south cameras)
         saved = json.load(open(os.path.join(PROJ, "data/calibration_v2x_south_cams.json")))["cameras"]
         return np.array(saved[cam]["P_lidar_south_to_image"]) if cam in saved else None
     c = json.load(open(f))
@@ -45,6 +53,9 @@ def lidar_to_cam_P(cam):
 
 
 def corners(val):
+    """Return the 8 corners of a 3D label box. The box is given as centre, rotation (quaternion) and size. Corners 0-3
+    are the bottom.
+    """
     x, y, z, qx, qy, qz, qw, l, w, h = val
     R = np.array([
         [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
@@ -52,15 +63,17 @@ def corners(val):
         [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
     s = np.array([[1, 1, -1], [1, -1, -1], [-1, -1, -1], [-1, 1, -1],
                   [1, 1, 1], [1, -1, 1], [-1, -1, 1], [-1, 1, 1]]) * [l / 2, w / 2, h / 2]
-    return s @ R.T + [x, y, z]  # 8x3, first 4 = bottom face
+    return s @ R.T + [x, y, z]  # 8 corners; the first 4 are the bottom
 
 
 def project(P, pts):
+    """Project 3D points into the image. Return the pixel positions and the depth of each point."""
     uvw = np.c_[pts, np.ones(len(pts))] @ P.T
     return uvw[:, :2] / uvw[:, 2:3], uvw[:, 2]
 
 
 def main():
+    """Draw the labels of the chosen frames on every camera image and save the pictures."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="train")
     ap.add_argument("--frames", type=int, nargs="+", default=[0])
@@ -82,6 +95,7 @@ def main():
             for o in F["objects"].values():
                 od = o["object_data"]
                 uv, depth = project(P, corners(od["cuboid"]["val"]))
+                # Skip boxes behind the camera or fully outside the image.
                 if (depth <= 0).any():
                     continue
                 if not ((uv[:, 0] > 0) & (uv[:, 0] < W) & (uv[:, 1] > 0) & (uv[:, 1] < H)).any():

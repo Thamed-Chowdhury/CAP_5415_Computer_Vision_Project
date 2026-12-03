@@ -1,28 +1,27 @@
 #!/usr/bin/env python3
-"""Build the per-frame ground-truth table for one I24-3D camera (default p1c1).
+"""Build the ground-truth table for one I24-3D camera (camera p1c1 by default).
 
-One row per labelled vehicle per frame:
-  frame, t (s, camera's corrected timestamp), id, class, coco (car|truck), direction,
-  x, y (ft, road coords; x = vehicle back), cx_ft (footprint centre along road),
-  dist_m (ground distance from the camera pole to the footprint centre),
-  x1, y1, x2, y2 (projected 3D box hull, 4K pixels, clipped to image),
-  trunc (fraction of the unclipped hull area outside the image),
-  bx, by (footprint centre projected into the image, 4K pixels),
-  in_mask (footprint centre lies inside the labelled-region mask),
-  occ (fraction of this box covered by boxes of vehicles nearer the camera),
-  v_ref_kmh (reference speed along the road, local linear fit of labelled x over time),
-  v_spl_kmh (speed from the smoothed spl_obj trajectory, for cross-checking only; scene 1
-             spl_obj is inconsistent with the labels after ~frame 2700, see README notes).
+The table has one row per labelled vehicle per frame. The main columns are:
+  frame          video frame (label frame + --frame-offset)
+  label_frame    frame number in the original labels
+  t              time of the frame in seconds
+  id, class      vehicle id and class; coco is the matching detector class (car or truck)
+  x, y           road position in feet; x is the back of the vehicle
+  dist_m         ground distance from the camera pole to the centre of the vehicle, in metres
+  x1, y1, x2, y2 2D box around the projected 3D box, in 4K pixels
+  trunc          part of the box that falls outside the image
+  bx, by         centre of the vehicle footprint in the image
+  in_mask        True if the vehicle is inside the labelled region
+  occ            part of the box hidden by nearer vehicles
+  v_ref_kmh      reference speed in km/h, from the labelled positions
+  v_spl_kmh      speed from the dataset's smoothed tracks, used only as a check
 
-Reference speed: least-squares slope of x(t) over all labelled samples of the same id within
-+-W/2 s (default W = 1.0 s), required to span >= 0.6 W with >= 10 samples; else NaN.
-The same window is used by the speed estimator (speed.py) so both sides are smoothed alike.
-
-`frame` is the VIDEO frame index (= label frame + --frame-offset); `label_frame` is the original index.
-`t` is the camera timestamp of the label frame.
+Reference speed: we fit a straight line to the labelled positions over a 1 s window.
+The slope of the line is the speed. The window needs at least 10 positions that cover 0.6 s.
+The speed estimator in track_speed.py uses the same rule, so both are smoothed in the same way.
 
 Usage: python scripts/build_gt.py --scene 1 [--cam p1c1] [--win 1.0] [--frame-offset 1]
-Writes outputs/gt/scene{S}_{cam}_gt.csv.gz
+Output: outputs/gt/scene{S}_{cam}_gt.csv.gz
 """
 import argparse, json, os, sys, warnings
 import numpy as np
@@ -39,7 +38,11 @@ W4K, H4K = 3840, 2160
 
 
 def local_slope(t, x, win, min_n=10, min_span_frac=0.6):
-    """Slope dx/dt at every sample from a linear fit over samples within +-win/2."""
+    """Return the speed dx/dt at every sample.
+
+    For each sample, fit a straight line to all samples within +-win/2 seconds. The slope is the speed.
+    If the window has fewer than min_n samples, or covers less than min_span_frac of the window, the result is NaN.
+    """
     t = np.asarray(t, float); x = np.asarray(x, float)
     o = np.argsort(t); t, x = t[o], x[o]
     v = np.full(len(t), np.nan)
@@ -56,8 +59,10 @@ def local_slope(t, x, win, min_n=10, min_span_frac=0.6):
 
 
 def occlusion(boxes, dist):
-    """Fraction of each box's area covered by the union of boxes of nearer vehicles
-    (raster approximation on a 1/8-scale grid)."""
+    """Return how much of each box is hidden by boxes of nearer vehicles (0 to 1).
+
+    To keep it fast, the boxes are drawn on a grid 8 times smaller than the image.
+    """
     n = len(boxes)
     occ = np.zeros(n)
     if n < 2:
@@ -80,11 +85,13 @@ def occlusion(boxes, dist):
 
 
 def build(scene, cam, win, frame_offset=0):
+    """Build the ground-truth table of one scene and camera. See the top of this file for the columns."""
     import cv2
     hg = T.load_hg(scene)
     ann = T.load_annotations(scene)
     a = ann[ann.camera == cam].copy().reset_index(drop=True)
     ts = pd.read_csv(os.path.join(T.ROOT, "data/ts/scene%d_ts.csv" % scene)).set_index("frame")[cam]
+    # Use the camera's own timestamps.
     a["t"] = ts.loc[a.frame].values
     a["label_frame"] = a.frame
     a["frame"] = a.frame + frame_offset   # video frame showing this label (see check_offset.py)
@@ -101,11 +108,14 @@ def build(scene, cam, win, frame_offset=0):
     a["trunc"] = 1 - area(clip) / np.maximum(area(raw), 1e-6)
 
     # footprint centre: mean of the 4 bottom corners (projected)
+    # Footprint centre = mean of the 4 ground corners.
     a["bx"], a["by"] = cor[:, :4, 0].mean(1), cor[:, :4, 1].mean(1)
     a["cx_ft"] = a.x + a.direction * a.l / 2
+    # Distance is measured from the point on the road below the camera.
     nx, ny = T.camera_nadir(hg, cam)
     a["dist_m"] = np.hypot(a.cx_ft - nx, a.y - ny) * T.FT2M
 
+    # The mask is at 1080p, so divide 4K pixel positions by 2.
     mask = cv2.imread(os.path.join(T.ROOT, "data/mask/scene%d/%s_mask_1080.png" % (scene, cam)), 0)
     u = (a.bx / 2).round().astype(int).clip(0, mask.shape[1] - 1)
     v = (a.by / 2).round().astype(int).clip(0, mask.shape[0] - 1)
@@ -127,6 +137,7 @@ def build(scene, cam, win, frame_offset=0):
 
     # cross-check: speed from spl_obj at the same timestamps
     a["v_spl_kmh"] = np.nan
+    # Load the dataset's smoothed tracks (spl_obj). We only use them to check our speeds.
     objs = {e["id"]: e for e in json.load(open(os.path.join(T.ROOT, "data/spl_obj/scene%d_splobj.json" % scene)))}
     for i, idx in a.groupby("id").indices.items():
         e = objs.get(i)
@@ -146,6 +157,7 @@ def build(scene, cam, win, frame_offset=0):
 
 
 def main():
+    """Read the options, build the table, save it, and print a short summary."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", type=int, required=True)
     ap.add_argument("--cam", default="p1c1")

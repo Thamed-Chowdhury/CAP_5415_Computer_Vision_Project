@@ -37,7 +37,9 @@ and the TUMTraf viewer).
 | Appendix images | `render_appendix.py [--only setups,nms,...]` | `report/figures/appendix/` |
 | Day/dusk/night (TUMTraf) | GT sweeps `build_gt_tumtraf.py --time-shift S --out-suffix _tsS` (S = -0.3…0.8; don't overwrite the mask), then `lighting.py [--parts main,motion,val,i24,plot]` | `outputs/results/<model>/report/lighting_*.csv`, `report/figures/fig9_day_night_tumtraf.png` |
 | TUMTraf val (lighting check) | `build_gt_tumtraf.py --split val --mask-from train`, `slurm/tumtraf_val.sbatch` (detection only) | `outputs/dets/<model>/tumtraf_val_south2_*.npz` |
+| Pipeline figure | `make_pipeline_figure.py` | `report/figures/fig0_pipeline.pdf` and `.png` |
 | Report | `render_report.py` | `report/report.html` from `report/report.md` |
+| Report (PDF) | `render_report_latex.py` | `report/main.tex` and `report/report.pdf` (needs xelatex) |
 
 Batch jobs (in `slurm/`, submitted from the repository root): `detect.sbatch` (I24, array over scenes 1–3:
 detection → tracking/eval → sweep → summary), `tumtraf.sbatch`, `runtime_h100.sbatch`, `tumtraf_val.sbatch` and

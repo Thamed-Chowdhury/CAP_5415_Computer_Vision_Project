@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Render report/report.md to a self-contained report/report.html (images embedded) for reading/printing.
-Usage: python scripts/render_report.py"""
+"""Turn report/report.md into one HTML file, report/report.html, with the images built in.
+
+Usage: python scripts/render_report.py
+"""
 import base64, os, re
 import markdown
 
@@ -10,6 +12,7 @@ html = markdown.markdown(open(os.path.join(d, "report.md")).read(), extensions=[
 
 
 def embed(m):
+    """Replace an image path with the image itself (base64), so the HTML file needs no other files."""
     src = m.group(1)
     p = os.path.join(d, src)
     if not os.path.exists(p):
@@ -19,6 +22,7 @@ def embed(m):
 
 
 html = re.sub(r'src="([^"]+)"', embed, html)
+# Simple page style, also suitable for printing.
 css = """body{font-family:Georgia,'Times New Roman',serif;max-width:980px;margin:2em auto;padding:0 1em;color:#0b0b0b;
 line-height:1.5;background:#fcfcfb}h1{font-size:1.7em}h2{border-bottom:1px solid #ddd;padding-bottom:.2em;margin-top:1.6em}
 img{max-width:100%;display:block;margin:1em auto 0}em{color:#52514e}table{border-collapse:collapse;margin:1em 0;font-size:.9em}

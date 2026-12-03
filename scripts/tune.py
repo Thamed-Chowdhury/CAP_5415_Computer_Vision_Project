@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Tuning report on the tuning scene (I24 scene 1): confidence-threshold sweep and config comparison.
+"""Choose the confidence threshold on the tuning scene (I24 scene 1).
 
-Reads outputs/eval/<model>/<key>_<config>_tdet_cXX.json (detection-only sweep) and prints, per config and
-threshold: recall, precision, F1, recall >= 180 m, detector ms/frame. One threshold is chosen for ALL
-configs (the proposal fixes it): the one with the highest mean F1 across configs.
+The script reads the evaluation files of a threshold sweep. It prints recall, precision and F1 for every setup and
+threshold, and the recall beyond 180 m. One threshold is used for ALL setups. We take the one with the highest mean
+F1.
 
 Usage: python scripts/tune.py [--key scene1_p1c1] [--model yolo11l]
 """
@@ -15,6 +15,7 @@ FAR = ["180-200", "200-220", "220-240", "240-260"]
 
 
 def main():
+    """Load the sweep results, print the F1 table, and print the chosen threshold."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--key", default="scene1_p1c1")
     ap.add_argument("--model", default="yolo11l")
@@ -32,6 +33,7 @@ def main():
     t = pd.DataFrame(rows).drop_duplicates(["config", "conf"])
     t["f1"] = 2 * t.recall * t.precision / (t.recall + t.precision)
     piv = t.pivot(index="conf", columns="config", values="f1")
+    # Pick the threshold with the best mean F1 over all setups.
     best = piv.mean(axis=1).idxmax()
     pd.set_option("display.width", 200)
     print("F1 by threshold (rows) and config (columns):")

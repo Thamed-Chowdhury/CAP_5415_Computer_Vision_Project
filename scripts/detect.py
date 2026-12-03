@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
-"""Run a pretrained YOLO detector on one I24-3D camera video with several inference configs.
+"""Run a pretrained YOLO detector on one camera with several input setups.
 
-Each video frame is decoded once and passed to every config; detections and per-frame GPU
-runtime are stored per config. Configs (name -> meaning):
+Each frame is read once and passed to every setup. For each setup we save the boxes and the time per frame.
 
-  full<S>               whole 4K frame, letterboxed to imgsz S (e.g. full640, full1280, full1920)
-  cm<T>o<O>i<S>[f<F>]   crop-and-merge: overlapping T x T source-pixel tiles with O% overlap over the
-                        labelled-region bounding box, each run at imgsz S; plus an optional full-frame
-                        pass at imgsz F. Tile detections that touch an interior tile border are dropped
-                        (the neighbouring tile sees the whole vehicle), then all boxes are merged with
-                        class-agnostic NMS (IoU 0.5). e.g. cm1280o25i640f640
-                        Optional suffix r<D>: tile only the far field, i.e. the bounding box of mask
-                        pixels whose road point is > D m from the camera pole (from the calibration,
-                        not the labels), extended 200 px upward for vehicle height. e.g. cm640o25i640f640r120
+Setup names:
+  full<S>
+      The whole frame is resized to S pixels (for example full640, full1280, full1920). One detector run.
+  cm<T>o<O>i<S>[f<F>][r<D>]
+      Crop-and-merge. The image is cut into square tiles of T pixels that overlap by O percent.
+      Each tile is resized to S pixels for the detector.
+      f<F> adds one run on the whole frame at F pixels.
+      r<D> places tiles only over road that is more than D metres from the camera (found with the calibration).
+      Example: cm960o25i640f640r120.
+      A box that touches a tile edge inside the image is cut off, so it is dropped. The next tile sees the whole
+      vehicle.
+      At the end, overlapping boxes are merged with class-agnostic NMS (IoU 0.5).
 
-Output: outputs/dets/<model>/scene{S}_{cam}_{config}.npz with
-  dets [N,7] = frame, x1, y1, x2, y2, conf, cls (4K pixels, COCO class id)
-  ms   [F]   = per-frame wall time (ms) for this config: preprocessing + inference + merge, GPU synced
+Output: outputs/dets/<model>/<key>_<config>.npz with
+  dets  one row per box: frame, x1, y1, x2, y2, confidence, class (full-image pixels, COCO class id)
+  ms    time per frame in milliseconds (resize + detector + merge; the GPU is synchronised)
 
-Usage: python scripts/detect.py --scene 1 --configs full640,full1280,cm1280o25i640f640 [--max-frame N]
+Usage: python scripts/detect.py --scene 1 --configs full640,full1280,cm960o25i640f640r120 [--max-frame N]
 """
 import argparse, os, re, sys, time
 import numpy as np
@@ -32,6 +34,7 @@ VEH = [2, 3, 5, 7]  # COCO car, motorcycle, bus, truck
 
 
 def parse_cfg(name):
+    """Turn a setup name such as full640 or cm960o25i640f640r120 into its settings."""
     m = re.fullmatch(r"full(\d+)", name)
     if m:
         return dict(kind="full", imgsz=int(m[1]))
@@ -43,10 +46,14 @@ def parse_cfg(name):
 
 
 def tile_grid(roi, tile, overlap, W=3840, H=2160):
-    """Top-left corners of tiles covering roi = (x1, y1, x2, y2), clipped to a W x H image."""
+    """Return the top-left corner of each tile that covers the region roi = (x1, y1, x2, y2). Tiles stay inside the
+    image.
+    """
     x1, y1, x2, y2 = roi
+    # Distance between tile starts; with 25% overlap this is 75% of the tile size.
     step = int(tile * (1 - overlap))
     def starts(a, b, lim):
+        """Return tile start positions along one axis, so the tiles cover a..b with the given step."""
         if b - a <= tile:
             return [max(0, min(a, lim - tile))]
         s = list(range(a, b - tile, step)) + [b - tile]
@@ -55,8 +62,10 @@ def tile_grid(roi, tile, overlap, W=3840, H=2160):
 
 
 def far_roi(ds, mask, dmin, up=None):
-    """Bounding box (pixels) of mask pixels whose ground point is > dmin metres from the camera, extended
-    upward by `up` px (default H/10.8, i.e. 200 px at 4K) so that vehicle bodies above the footprint fit."""
+    """Return the box around the road that is more than dmin metres from the camera.
+
+    The box is extended upward (200 px at 4K) so that the bodies of vehicles fit inside it.
+    """
     up = int(round(ds.H / 10.8)) if up is None else up
     ys, xs = np.nonzero(mask[::4, ::4])
     xs, ys = xs * 4, ys * 4
@@ -67,6 +76,7 @@ def far_roi(ds, mask, dmin, up=None):
 
 
 def nms(b, iou=0.5):
+    """Merge overlapping boxes with class-agnostic NMS. The class is ignored, so one vehicle keeps one box."""
     import torch, torchvision
     if len(b) == 0:
         return b
@@ -76,35 +86,42 @@ def nms(b, iou=0.5):
 
 
 class Runner:
+    """Runs one setup (full image or crop-and-merge) on a frame."""
     def __init__(self, model, cfg, roi, conf, device, far_roi_fn=None, W=3840, H=2160):
+        """Store the settings. For crop-and-merge, also work out the tile positions once."""
         self.model, self.c, self.conf, self.device, self.W, self.H = model, cfg, conf, device, W, H
         if cfg["kind"] == "cm":
             self.roi = far_roi_fn(cfg["far"]) if cfg["far"] else roi
             self.tiles = tile_grid(self.roi, cfg["tile"], cfg["overlap"], W, H)
 
     def _pred(self, ims, imgsz):
+        """Run the detector on a list of images. Return one array of boxes per image."""
         r = self.model.predict(ims, imgsz=imgsz, conf=self.conf, classes=VEH, iou=0.6, device=self.device,
                                verbose=False, quantize=16, max_det=300)
         return [np.c_[x.boxes.xyxy.cpu().numpy(), x.boxes.conf.cpu().numpy(), x.boxes.cls.cpu().numpy()] for x in r]
 
     def __call__(self, im):
+        """Detect vehicles in one frame. Return the boxes in full-image pixels."""
         c = self.c
         if c["kind"] == "full":
             return self._pred([im], c["imgsz"])[0]
         T_ = c["tile"]
+        # Cut the tiles out of the frame and run the detector on all of them.
         crops = [im[y:y + T_, x:x + T_] for x, y in self.tiles]
         outs = []
         for (x, y), d in zip(self.tiles, self._pred(crops, c["imgsz"])):
             if len(d) == 0:
                 continue
-            # drop boxes touching an interior tile edge (not the image border)
+            # Drop boxes cut by a tile edge inside the image. Edges at the image border are kept.
             e = 3
             bad = ((d[:, 0] < e) & (x > 0)) | ((d[:, 1] < e) & (y > 0)) | \
                   ((d[:, 2] > T_ - e) & (x + T_ < self.W)) | ((d[:, 3] > T_ - e) & (y + T_ < self.H))
             d = d[~bad]
+            # Move the tile boxes back to full-image pixels.
             d[:, [0, 2]] += x
             d[:, [1, 3]] += y
             outs.append(d)
+        # Add one detector run on the whole frame. It finds near vehicles that are too big for a tile.
         if c["full"]:
             outs.append(self._pred([im], c["full"])[0])
         d = np.concatenate(outs) if outs else np.zeros((0, 6))
@@ -112,6 +129,7 @@ class Runner:
 
 
 def main():
+    """Read the options, load the model, run every setup on every frame, and save the results."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", type=int, default=None, help="I24-3D scene (or use --ds)")
     ap.add_argument("--cam", default="p1c1")
@@ -154,12 +172,13 @@ def main():
 
     sync = torch.cuda.synchronize if torch.cuda.is_available() else (lambda: None)
     blank = np.zeros((ds.H, ds.W, 3), np.uint8)
-    for n in names:           # warm-up (cuDNN autotune, kernel loading from Lustre)
+    for n in names:           # warm-up: run each setup a few times so start-up costs are not timed
         for _ in range(3):
             runners[n](blank)
     t0 = time.time()
     for f, im in ds.frames(last):
         for n in names:
+            # Time each setup on each frame. The GPU is synchronised so the time is correct.
             sync(); s = time.perf_counter()
             d = runners[n](im)
             sync(); ms[n].append((time.perf_counter() - s) * 1e3)

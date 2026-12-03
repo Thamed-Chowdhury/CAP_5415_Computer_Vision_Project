@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Minimal NumPy tools for the I24-3D dataset (no torch, no GPU decoder needed).
+"""Small tools for the I24-3D dataset. They need only NumPy, pandas and OpenCV.
 
-Re-implements the projection in third_party/i24_3d_code/homography.py:
-  state (x, y, l, w, h, direction) [feet, road coords] -> 8 3D corners -> image pixels (4K).
+The projection code follows the official dataset code (third_party/i24_3d_code/homography.py).
+A vehicle state (x, y, l, w, h, direction) is given in feet on the road. We turn it into 8 corners
+of a 3D box and project them into the 4K image.
 
-CLI:
-  python i24_tools.py frame  --scene 1 --cam p1c1 --frame 0      # overlay labels on one frame
-  python i24_tools.py cameras --scene 1                            # camera road positions + coverage
-  python i24_tools.py clip   --scene 1 --cam p1c1 --start 0 --n 300  # overlay video (mp4)
+Command-line use:
+  python i24_tools.py frame   --scene 1 --cam p1c1 --frame 0      # draw the labels on one frame
+  python i24_tools.py cameras --scene 1                           # print each camera's position and range
+  python i24_tools.py clip    --scene 1 --cam p1c1 --start 0 --n 300   # write a labelled video clip
 """
 import argparse, json, os
 import numpy as np
@@ -20,7 +21,7 @@ HG_RES = (1920, 1080)  # P / H / corr_pts are in 1080p pixels; videos are 3840x2
 
 
 def load_hg(scene):
-    """{'EB'|'WB': {cam: {'P','H','H_inv','curve','vps','space_pts',...}}} as numpy arrays."""
+    """Load the calibration of one scene. It has one set for eastbound (EB) and one for westbound (WB) lanes."""
     hg = json.load(open(os.path.join(ROOT, "data/hg/scene%d_hg.json" % scene)))
     for d in hg.values():
         for c in d.values():
@@ -31,12 +32,17 @@ def load_hg(scene):
 
 
 def load_annotations(scene):
+    """Load the label table of one scene."""
     return pd.read_csv(os.path.join(ROOT, "data/obj/scene%d_annotations.csv" % scene))
 
 
 def state_to_corners(s):
-    """s: [N,6] (x, y, l, w, h, dir) -> [N,8,3] corners. x is the BACK of the vehicle;
-    the front is at x + dir*l. Bottom corners 0-3 (z=0), top 4-7 (z=-h; image 'up')."""
+    """Turn vehicle states into 3D box corners.
+
+    Input: an array of rows (x, y, l, w, h, direction) in feet. Output: 8 corners per vehicle.
+    x is the BACK of the vehicle. The front is at x + direction * length.
+    Corners 0-3 are on the ground. Corners 4-7 are on the roof.
+    """
     s = np.asarray(s, float)
     x, y, l, w, h, d = s.T
     c = np.zeros((len(s), 8, 3))
@@ -49,8 +55,11 @@ def state_to_corners(s):
 
 
 def corners_to_image(corners, cam_hg, direction_key):
-    """corners [N,8,3] (feet) -> [N,8,2] pixels in 1080p (HG_RES) coordinates. Applies the
-    road-curvature y-offset exactly as homography.Homography.space_to_im."""
+    """Project 3D box corners into the image.
+
+    The result is in 1080p pixels, because the calibration was made at 1080p.
+    The road is slightly curved, so we shift y by the curve first, as the official code does.
+    """
     pts = corners.copy()
     p2, p1, p0 = cam_hg["curve"]
     back = (pts[:, 2, 0] + pts[:, 3, 0]) / 2
@@ -64,7 +73,10 @@ def corners_to_image(corners, cam_hg, direction_key):
 
 
 def project_states(states, hg, cam, im_size=(3840, 2160)):
-    """states [N,6] -> [N,8,2] pixels for an image of im_size (w, h), choosing EB/WB calibration per box by y (as upstream)."""
+    """Project vehicle states into an image of size im_size.
+
+    Each box uses the eastbound or westbound calibration, chosen by its y position.
+    """
     states = np.asarray(states, float)
     out = np.zeros((len(states), 8, 2))
     for key, m in (("EB", states[:, 1] <= WB_Y), ("WB", states[:, 1] > WB_Y)):
@@ -74,22 +86,28 @@ def project_states(states, hg, cam, im_size=(3840, 2160)):
 
 
 def camera_nadir(hg, cam, key="EB"):
-    """Road (x, y) in feet directly below the camera = image->road homography applied to the
-    vertical vanishing point (vps[2], 1080p pixels). P's z-column is NOT a metric camera, so don't SVD it."""
+    """Return the road point straight below the camera, in feet.
+
+    We find it by mapping the vertical vanishing point to the road.
+    Note: P is not a normal metric camera matrix, so we cannot take its null vector.
+    """
     c = hg[key][cam]
     v = c["H"] @ np.array([c["vps"][2][0], c["vps"][2][1], 1.0])
     return v[:2] / v[2]
 
 
 def im_to_road(uv, hg, cam, im_size=(3840, 2160)):
-    """Image points [N,2] (pixels of an im_size image) on the road surface -> road (x, y) in feet.
-    Mirrors homography.Homography.im_to_space for ground points: apply H (1080p pixels), then subtract
-    the curvature y-offset at that x (WB also adds back space_pts[0][1]). The EB result decides the
-    carriageway: y > 60 ft is re-mapped with the WB calibration, as in I24_RCS.im_to_space."""
+    """Map image points on the road surface to road coordinates (x, y) in feet.
+
+    This is the inverse of the projection: apply the homography H, then remove the curve offset.
+    Points with y > 60 ft are on the westbound side, so they are mapped again with the westbound calibration.
+    """
+    # Scale the points to 1080p, the resolution of the calibration.
     uv = np.asarray(uv, float).reshape(-1, 2) * [HG_RES[0] / im_size[0], HG_RES[1] / im_size[1]]
     X = np.c_[uv, np.ones(len(uv))]
 
     def one(key):
+        """Map all points with the calibration of one direction (EB or WB)."""
         c = hg[key][cam]
         g = X @ c["H"].T
         xy = g[:, :2] / g[:, 2:3]
@@ -108,6 +126,7 @@ def im_to_road(uv, hg, cam, im_size=(3840, 2160)):
 
 
 def read_frame(video, idx):
+    """Read one frame of a video. Raise an error if the frame does not exist."""
     import cv2
     cap = cv2.VideoCapture(video)
     cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
@@ -122,6 +141,7 @@ EDGES = [(0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4), (0, 4),
 
 
 def draw(im, df, hg, cam, nadir=None):
+    """Draw the 3D label boxes of one frame. Eastbound is green and westbound is orange."""
     import cv2
     if len(df) == 0:
         return im
@@ -140,6 +160,7 @@ def draw(im, df, hg, cam, nadir=None):
 
 
 def main():
+    """Command-line entry point. See the top of this file for the commands."""
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["frame", "cameras", "clip"])
     ap.add_argument("--scene", type=int, default=1)
@@ -155,6 +176,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     video = os.path.join(ROOT, "video/scene%d/%s.mp4" % (a.scene, a.cam))
 
+    # Print where each camera stands and how far away its labelled vehicles are.
     if a.cmd == "cameras":
         rows = []
         for cam in sorted(hg["EB"]):

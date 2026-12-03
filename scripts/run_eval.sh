@@ -1,12 +1,12 @@
 #!/bin/bash
-# Re-run tracking (optional) and evaluation for every detection config of one dataset, on CPU.
-# Use after rebuilding a ground-truth table (e.g. with --frame-offset): tracks do not depend on the GT,
-# so the default mode only re-evaluates.
+# Evaluate every saved setup of one dataset on the CPU. Tracking can be re-run first.
+# Use this after rebuilding a ground-truth table (for example with --frame-offset).
+# Tracks do not depend on the ground truth, so by default only the evaluation is re-run.
 #
 # Usage: bash scripts/run_eval.sh <ds spec> [conf] [model] [mode]
 #   ds spec  i24:1 | i24:2 | i24:3 | tumtraf:train:south2
 #   conf     detection confidence threshold for the main evaluation (default 0.25)
-#   mode     eval (default) | track (re-track, then evaluate) | sweep (eval + confidence sweep)
+#   mode     eval (default) | track (track again, then evaluate) | sweep (evaluate, plus the confidence sweep)
 set -euo pipefail
 PROJ=$(cd "$(dirname "$0")/.." && pwd)
 cd "$PROJ"
@@ -17,6 +17,7 @@ case $DS in
   i24:*) KEY=scene${DS#i24:}_p1c1 ;;
   tumtraf:*) IFS=: read -r _ SPLIT CAM <<<"$DS"; KEY=tumtraf_${SPLIT}_${CAM} ;;
 esac
+# Run all setups in parallel, one background job each.
 for f in outputs/dets/$MODEL/${KEY}_*.npz; do
   c=$(basename "$f" .npz); c=${c#${KEY}_}
   (

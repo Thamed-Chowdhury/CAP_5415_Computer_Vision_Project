@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Control experiment for the ID-switch gap: apply the crop-and-merge merging step (class-agnostic NMS,
-IoU 0.5) to saved full-image detections, which Ultralytics suppresses per class only.
+"""Apply class-agnostic NMS to saved full-image detections.
 
-Ultralytics' default NMS is class-aware, so one vehicle can keep two overlapping boxes with different
-classes (e.g. a pickup as both 'car' and 'truck'); the tracker can then alternate between them.
-Crop-and-merge applies class-agnostic NMS after merging tiles, which removes such pairs.
+Why: the detector library removes overlapping boxes only within the same class. So one vehicle can keep two boxes,
+for example a pickup labelled both 'car' and 'truck'. The tracker then switches between the two boxes, which causes
+ID switches. Crop-and-merge already removes such pairs when it merges its tiles.
+This script does the same for the full-image setups, so all setups are post-processed in the same way.
 
-Writes outputs/dets/<model>/<key>_<config>agn.npz (same runtime array; NMS cost is negligible).
+Output: outputs/dets/<model>/<key>_<config>agn.npz. The runtime array is copied; NMS itself takes almost no time.
 Usage: python scripts/agnostic_nms.py --ds i24:3 --configs full640,full1280,full1920
 """
 import argparse, os, sys
@@ -20,6 +20,7 @@ PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def main():
+    """For each setup, load the detections, run class-agnostic NMS frame by frame, and save the result."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--ds", required=True)
     ap.add_argument("--configs", default="full640,full1280,full1920")
@@ -33,7 +34,7 @@ def main():
         d = z["dets"]
         out = []
         for f in np.unique(d[:, 0]):
-            kept = nms(d[d[:, 0] == f, 1:7], a.iou)          # x1, y1, x2, y2, conf, cls
+            kept = nms(d[d[:, 0] == f, 1:7], a.iou)          # columns: x1, y1, x2, y2, confidence, class
             out.append(np.c_[np.full(len(kept), f), kept])
         z["dets"] = np.concatenate(out).astype(np.float32) if out else d[:0]
         q = os.path.join(PROJ, "outputs/dets", a.model, "%s_%sagn.npz" % (ds.key, c))

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Browse TUMTraf-V2X (R4) labels from the command line. Standard library only.
+"""Look at TUMTraf-V2X labels from the command line. Uses only the Python standard library.
 
-One label file = one frame (10 Hz). Each object in it = one "row".
-  python3 view_tumtraf.py summary                 # splits, frames, objects, classes
-  python3 view_tumtraf.py frames train            # list frames of a split with index
-  python3 view_tumtraf.py frame train 0           # table of objects in frame 0 + its image paths
-  python3 view_tumtraf.py track train <id-prefix> # follow one object (track) over time
-  python3 view_tumtraf.py export out.csv          # every object in train+val -> one CSV
+One label file is one frame (10 frames per second). Each object in the file is one row.
+  python3 view_tumtraf.py summary                  # splits, frames, objects and classes
+  python3 view_tumtraf.py frames train             # list the frames of a split
+  python3 view_tumtraf.py frame train 0            # objects in frame 0, and the paths of its images
+  python3 view_tumtraf.py track train <id-prefix>  # follow one object over time
+  python3 view_tumtraf.py export out.csv           # write every object in train and val to one CSV file
 
-Coordinates: boxes are in the s110_lidar_ouster_south frame (metres). 'dist_m' is the
-ground distance from that LiDAR, NOT from a camera; camera distances need calibration.
+Positions are in metres in the frame of the south lidar. 'dist_m' is the distance from that lidar,
+NOT from a camera. Distances from a camera need the calibration.
 """
 import csv, glob, json, math, os, sys
 from collections import Counter
@@ -23,15 +23,18 @@ FIELDS = ["split", "frame_idx", "timestamp", "track_id", "class", "x", "y", "z",
 
 
 def label_files(split):
+    """Return the label files of a split in time order."""
     return sorted(glob.glob(os.path.join(ROOT, split, LABEL_DIR, "*.json")))
 
 
 def load_frame(path):
+    """Load one label file and return its frame."""
     ol = json.load(open(path))["openlabel"]
     return next(iter(ol["frames"].values()))
 
 
 def attr(cub, kind, name):
+    """Return one attribute of a box (for example the number of lidar points), or '' if it is missing."""
     for a in cub.get("attributes", {}).get(kind, []):
         if a["name"] == name:
             return a["val"]
@@ -39,11 +42,13 @@ def attr(cub, kind, name):
 
 
 def rows(split, idx, path):
+    """Yield one row (a dictionary) per object in a label file."""
     F = load_frame(path)
     ts = F["frame_properties"]["timestamp"]
     for oid, o in F["objects"].items():
         od = o["object_data"]
         x, y, z, qx, qy, qz, qw, l, w, h = od["cuboid"]["val"]
+        # Heading angle of the box, from its rotation (quaternion).
         yaw = math.degrees(math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz)))
         yield {"split": split, "frame_idx": idx, "timestamp": "%.3f" % ts,
                "track_id": oid, "class": od["type"],
@@ -56,6 +61,7 @@ def rows(split, idx, path):
 
 
 def table(rs, cols):
+    """Print rows as a simple aligned table."""
     widths = [max(len(c), *(len(str(r[c])) for r in rs)) for c in cols]
     print("  ".join(c.ljust(w) for c, w in zip(cols, widths)))
     for r in rs:
@@ -63,6 +69,7 @@ def table(rs, cols):
 
 
 def main(a):
+    """Run the command given on the command line. See the top of this file."""
     cmd = a[0] if a else "summary"
     if cmd == "summary":
         for sp in ["train", "val", "test"]:

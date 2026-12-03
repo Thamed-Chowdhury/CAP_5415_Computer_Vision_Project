@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Side-by-side example frames: two detection configs on the same frame (and crop), with ground truth.
+"""Draw two setups side by side on the same frame, together with the ground truth.
 
-Colours: green = labelled vehicle that was detected (IoU >= 0.5), red = labelled vehicle missed,
-blue = detection matched to a label, magenta = false positive, grey = ignored (outside the labelled
-region / matched an out-of-mask label). Labels carry the distance in metres.
+Colours: green = labelled vehicle that was found (IoU >= 0.5), red = labelled vehicle that was missed,
+blue = detection that matches a label, magenta = false positive, grey = ignored (outside the labelled region).
+Each label shows its distance in metres.
 
-Frames are picked automatically unless --frames is given: the frames where config B recovers the most
-labelled vehicles that config A misses (successes of B), and the frames where both miss the most (failures).
+Without --frames, frames are picked automatically: the frames where setup B finds the most vehicles that setup A
+misses, and the frames where both miss the most.
 
 Usage: python scripts/render_examples.py --ds i24:1 --a full640 --b cm640o25i640f640r120 [--crop far] [--n 3]
-Writes outputs/results/<model>/examples/<key>_<a>_vs_<b>_f<frame>.jpg
+Output: outputs/results/<model>/examples/<key>_<a>_vs_<b>_f<frame>.jpg
 """
 import argparse, os, sys
 import numpy as np
@@ -24,6 +24,8 @@ GREEN, RED, BLUE, MAGENTA, GREY = (60, 200, 60), (40, 40, 230), (230, 140, 40), 
 
 
 def state(ds, gt, cfg, model, conf, mask):
+    """Load the detections of one setup and match them to the labels. Return what was found and each detection's state.
+    """
     z = np.load(os.path.join(PROJ, "outputs/dets", model, "%s_%s.npz" % (ds.key, cfg)))
     d = z["dets"]
     tp, _, st, _ = eval_detection(gt, d, conf, 0.5, mask, ds)
@@ -31,6 +33,7 @@ def state(ds, gt, cfg, model, conf, mask):
 
 
 def draw(im, gt_f, tp_f, d_f, st_f, title, scale):
+    """Draw the labels and the detections of one frame in the colours described above."""
     import cv2
     for r, ok in zip(gt_f.itertuples(), tp_f):
         if not r.in_mask:
@@ -45,7 +48,7 @@ def draw(im, gt_f, tp_f, d_f, st_f, title, scale):
 
 
 def title_bar(p, title):
-    """Black bar with the config name above a (cropped) panel."""
+    """Add a black bar with the setup name above a panel."""
     import cv2
     h = max(40, p.shape[0] // 14)
     bar = np.zeros((h, p.shape[1], 3), np.uint8)
@@ -54,6 +57,7 @@ def title_bar(p, title):
 
 
 def main():
+    """Pick the frames, draw both setups on each one, and save the images."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--ds", default="i24:1")
     ap.add_argument("--a", default="full640")
@@ -75,6 +79,7 @@ def main():
     if a.frames:
         picks = [("pick", int(f)) for f in a.frames.split(",")]
     else:
+        # Count, per frame, the vehicles found only by B and the vehicles both setups missed.
         gain = gin.assign(g=gin.tpb & ~gin.tpa).groupby("frame").g.sum()
         both = gin.assign(m=~gin.tpb & ~gin.tpa).groupby("frame").m.sum()
         picks = [("gain", f) for f in gain.sort_values(ascending=False).index[:a.n]] + \
@@ -82,10 +87,11 @@ def main():
     od = os.path.join(PROJ, "outputs/results", a.model, "examples")
     os.makedirs(od, exist_ok=True)
     want = {f for _, f in picks}
-    frames = {f: im for f, im in ds.frames(max(want)) if f in want}   # decode in order, keep only picks
+    frames = {f: im for f, im in ds.frames(max(want)) if f in want}   # read the video in order and keep only the chosen frames
     for kind, f in picks:
         im = frames[f]
         g = gt[gt.frame == f]
+        # Crop to the far vehicles (150 m or more), so they are big enough to see.
         if a.crop == "far" and (g.in_mask & (g.dist_m >= 150)).any():
             gf = g[g.in_mask & (g.dist_m >= 150)]
             pad = int(0.05 * ds.W)

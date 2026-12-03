@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-"""Distance-binned evaluation of detection, tracking-based speed and runtime for one config.
+"""Evaluate one setup by distance: detection, speed and runtime.
 
-Detection (per frame, detections with conf >= --conf, class-agnostic over COCO vehicle classes):
-  * greedy matching in descending confidence, IoU >= --iou, as in COCO: a detection first takes the best
-    unmatched in-mask GT; failing that, an out-of-mask GT (then it is ignored, neither TP nor FP).
-  * unmatched detections whose bottom-centre lies outside the labelled-region mask are ignored;
-    other unmatched detections are false positives.
-  * recall per GT distance bin (in-mask GT only); precision overall and per bin of the detection's
-    estimated road distance (bottom-centre via the homography).
-Speed (tracks from track_speed.py, matched to GT per frame with Hungarian IoU >= --iou):
-  * eligible observation = in-mask GT with a valid reference speed.
-  * coverage = share of eligible observations matched to a track box that has a valid speed.
-  * MAE (km/h) and bias over covered observations, per GT distance bin.
-  * ID switches: for each GT vehicle, changes of the matched track id between consecutive matches,
-    counted in the bin of the GT at the switch.
-Runtime: detector ms/frame from the dets file (+ tracker ms/frame).
+Detection, frame by frame (only detections with confidence >= --conf; vehicle classes are treated as one class):
+  - Detections are matched to labels in order of confidence. A match needs IoU >= --iou.
+    A detection first tries to match a label inside the labelled region.
+    If it can only match a label outside the region, it is ignored (not counted as right or wrong).
+  - An unmatched detection outside the labelled region is ignored. Any other unmatched detection is a false
+  positive.
+  - Recall is computed per distance bin of the label. Precision is computed per distance bin of the detection.
+
+Speed (tracks come from track_speed.py; tracks are matched to labels in each frame with IoU >= --iou):
+  - An observation counts if its label is inside the region and has a reference speed.
+  - Coverage is the share of these observations that got a speed estimate.
+  - MAE is the mean absolute speed error in km/h. Bias is the mean signed error.
+  - An ID switch is counted when a vehicle's matched track ID changes.
+  - Errors are also given for moving vehicles only (reference speed >= 10 km/h).
+
+Runtime: detector time per frame from the detection file, plus tracker time per frame.
 
 Usage: python scripts/evaluate.py --scene 1 --config full640 [--conf 0.25] [--model yolo11l]
        python scripts/evaluate.py --ds tumtraf:train:south2 --config full640
-Writes outputs/eval/<model>/<key>_{config}{tag}_c<conf%>.json (+ printed table).
-Speed error is also reported for moving vehicles only (reference >= 10 km/h): mae_moving, speed_mae_moving.
+Output: outputs/eval/<model>/<key>_<config><tag>_c<conf>.json, and a table printed on screen.
 """
 import argparse, json, os, sys
 import numpy as np
@@ -34,6 +35,7 @@ MOVING_KMH = 10.0                  # speed error is also reported for vehicles a
 
 
 def iou_mat(a, b):
+    """Return the IoU (overlap) of every box in a with every box in b. Boxes are (x1, y1, x2, y2)."""
     if len(a) == 0 or len(b) == 0:
         return np.zeros((len(a), len(b)))
     x1 = np.maximum(a[:, None, 0], b[None, :, 0]); y1 = np.maximum(a[:, None, 1], b[None, :, 1])
@@ -44,11 +46,12 @@ def iou_mat(a, b):
 
 
 def bin_names(edges):
+    """Return bin names such as '60-80' for a list of bin edges."""
     return ["%d-%d" % (a, b) for a, b in zip(edges[:-1], edges[1:])]
 
 
 def binlabel(d, edges=None):
-    """Distance (m) -> '60-80', '80-100', ...; outside the edges -> 'out'."""
+    """Return the distance-bin name of each distance in metres. Values outside the bins get 'out'."""
     edges = EDGES if edges is None else edges
     names = bin_names(edges)
     i = np.searchsorted(edges, np.asarray(d, float), side="right") - 1
@@ -56,7 +59,11 @@ def binlabel(d, edges=None):
 
 
 def eval_detection(gt, dets, conf, iou_thr, mask, ds):
-    """mask: labelled-region mask (any resolution); ds: dataset adapter (image size, ground distance)."""
+    """Match detections to labels in every frame.
+
+    Returns four arrays: which labels were found, their IoU, the state of each detection
+    (1 = correct, 0 = false positive, -1 = ignored), and each detection's ground distance.
+    """
     dets = dets[dets[:, 5] >= conf]
     g_by = gt.groupby("frame").indices
     d_by = pd.Series(np.arange(len(dets))).groupby(dets[:, 0].astype(int)).indices if len(dets) else {}
@@ -67,12 +74,14 @@ def eval_detection(gt, dets, conf, iou_thr, mask, ds):
         gi = np.asarray(g_by.get(f, []), int); di = np.asarray(d_by.get(f, []), int)
         if len(di) == 0:
             continue
+        # Go through the detections from the highest to the lowest confidence.
         di = di[np.argsort(-dets[di, 5])]
         M = iou_mat(dets[di, 1:5], G[gi])
         used = np.zeros(len(gi), bool)
         for k, d in enumerate(di):
             if len(gi) == 0:
                 break
+            # First try labels inside the region, then labels outside it.
             for want_in in (True, False):
                 cand = np.where(~used & (inm[gi] == want_in) & (M[k] >= iou_thr))[0]
                 if len(cand):
@@ -84,6 +93,7 @@ def eval_detection(gt, dets, conf, iou_thr, mask, ds):
                         det_state[d] = -1
                     break
     # unmatched detections outside the mask -> ignored
+    # Use the bottom-centre of each detection to decide if it is inside the region.
     bx = (dets[:, 1] + dets[:, 3]) / 2; by = dets[:, 4]
     sx, sy = mask.shape[1] / ds.W, mask.shape[0] / ds.H
     u = (bx * sx).round().astype(int).clip(0, mask.shape[1] - 1); v = (by * sy).round().astype(int).clip(0, mask.shape[0] - 1)
@@ -94,8 +104,10 @@ def eval_detection(gt, dets, conf, iou_thr, mask, ds):
 
 
 def match_tracks(gt, tr, iou_thr):
-    """Per-frame Hungarian matching of track boxes to all GT (in and out of mask). Returns for each GT row
-    the matched track row index (or -1)."""
+    """Match track boxes to labels in every frame with the Hungarian method.
+
+    Returns, for each label row, the matched track row, or -1 if there is no match.
+    """
     from scipy.optimize import linear_sum_assignment
     m = np.full(len(gt), -1)
     g_by = gt.groupby("frame").indices; t_by = tr.groupby("frame").indices
@@ -112,6 +124,7 @@ def match_tracks(gt, tr, iou_thr):
 
 
 def main():
+    """Read the options, run the detection and speed evaluation, and save the results."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", type=int, default=None, help="I24-3D scene (or use --ds)")
     ap.add_argument("--cam", default="p1c1")
@@ -138,6 +151,7 @@ def main():
 
     gt_tp, gt_iou, det_state, ddist = eval_detection(gt, dets, a.conf, a.iou, mask, ds)
     gt["tp"], gt["iou"] = gt_tp, gt_iou
+    # Detection results per distance bin.
     gt["bin"] = binlabel(gt.dist_m, edges)
     G = gt[gt.in_mask]
     tab = G.groupby("bin", sort=False).agg(n=("tp", "size"), recall=("tp", "mean"),
@@ -161,6 +175,7 @@ def main():
         mi = match_tracks(gt, tr, a.iou)
         gt["tid"] = np.where(mi >= 0, tr.tid.values[mi.clip(0)], -1)
         gt["v_est"] = np.where(mi >= 0, tr.v_kmh.values[mi.clip(0)], np.nan)
+        # Speed results: only labels inside the region that have a reference speed.
         E = gt[gt.in_mask & gt.v_ref_kmh.notna()].copy()
         E["covd"] = E.v_est.notna()
         E["err"] = E.v_est - E.v_ref_kmh

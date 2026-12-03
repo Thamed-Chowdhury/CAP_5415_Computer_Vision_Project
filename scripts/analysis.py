@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Report tables and figures that go beyond summarize.py. Writes to outputs/results/<model>/report/.
+"""Extra tables and figures for the report. Output goes to outputs/results/<model>/report/.
 
-  iou_sensitivity.csv / .png   recall (overall and far range) at IoU 0.3-0.7, per dataset and setup
-  speed_common.csv             speed error on the observations that EVERY setup tracked (fair comparison):
-                               MAE, bias, 90th percentile, relative error (moving vehicles)
-  speed_common_bins.csv / .png the same per distance bin, with the oracle floor
-  speed_scale.csv              one speed scale factor fitted on scene 1 (tuning) per setup, applied to the
-                               other datasets: MAE / bias before and after
-  nms_effect.csv               ID switches, precision, recall with default (per-class) vs class-agnostic NMS
-  runtime_h100.csv / tradeoff_h100.png   runtime on one GPU type (if outputs/dets_h100 exists)
+  iou_sensitivity.csv / .png      recall at IoU thresholds 0.3 to 0.7, for every dataset and setup
+  speed_common.csv                speed error on the observations that EVERY setup tracked, so the comparison is
+  fair
+                                  (MAE, bias, 90th percentile, relative error)
+  speed_common_bins.csv / .png    the same by distance bin, with the oracle for reference
+  speed_scale.csv                 one speed scale factor per setup, fitted on scene 1 (tuning) and applied to the
+                                  other datasets; error before and after
+  nms_effect.csv                  ID switches, precision and recall with per-class NMS and with class-agnostic NMS
+  runtime_h100.csv / tradeoff_h100.png   runtime when every setup runs on the same GPU type (H100)
 
-Main setups: full-image runs with class-agnostic NMS (<config>agn) and the chosen crop-and-merge variant.
-Main IoU: 0.5 on I24; on TUMTraf 0.3 (2D boxes projected from lidar cuboids are loose), 0.5 alongside.
+Main setups: the full-image runs with class-agnostic NMS (<config>agn) and the chosen crop-and-merge setup.
+Main IoU threshold: 0.5 on I24. On TUMTraf it is 0.3, because its boxes come from loose lidar boxes; 0.5 is also
+shown.
 Usage: python scripts/analysis.py [--model yolo11l]
 """
 import argparse, glob, json, os, sys
@@ -23,6 +25,7 @@ from summarize import SLOTS, MARKERS, INK, INK2, GRID, SURF, label, slot, style
 from evaluate import bin_names
 
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Datasets in plot order: tuning scene, test scene, snow scene, intersection.
 KEYS = ["scene1_p1c1", "scene3_p1c1", "scene2_p1c1", "tumtraf_train_south2"]
 NAMES = {"scene1_p1c1": "I24 scene 1 (tuning)", "scene3_p1c1": "I24 scene 3 (test)",
          "scene2_p1c1": "I24 scene 2 (snow)", "tumtraf_train_south2": "TUMTraf (short range)"}
@@ -31,31 +34,36 @@ CM_I24 = "cm960o25i640f640r120"
 IOUS = [0.3, 0.4, 0.5, 0.6, 0.7]
 MAIN_IOU = {"tumtraf_train_south2": 0.3}
 FAR = {"tumtraf_train_south2": ["60-80", "80-100", "100-120"]}
+# Bins used for far-range recall.
 FAR_I24 = ["180-200", "200-220", "220-240", "240-260"]
 EDGES = {"tumtraf_train_south2": list(range(0, 141, 20))}
-EDGES_I24 = list(range(80, 261, 20))          # main I24 range (60-80 m excluded)
+EDGES_I24 = list(range(80, 261, 20))          # main I24 range; 60-80 m is left out
 
 
 def setups(key):
+    """Return the four main setups of a dataset. The crop-and-merge setup differs between datasets."""
     return ["full640agn", CM.get(key, CM_I24), "full1280agn", "full1920agn"]
 
 
 def evname(key, cfg, iou, conf=25, tag=""):
+    """Return the file name (without extension) of one evaluation result."""
     return "%s_%s%s%s_c%02d" % (key, cfg, tag, "" if iou == 0.5 else "_iou%02d" % round(iou * 100), conf)
 
 
 def load_json(model, key, cfg, iou):
+    """Load one evaluation result, or return None if it does not exist."""
     p = os.path.join(PROJ, "outputs/eval", model, evname(key, cfg, iou) + ".json")
     return json.load(open(p)) if os.path.exists(p) else None
 
 
 def load_obs(model, key, cfg, iou):
+    """Load the per-observation table of one evaluation, or return None if it does not exist."""
     p = os.path.join(PROJ, "outputs/eval", model, "obs", evname(key, cfg, iou) + ".csv.gz")
     return pd.read_csv(p) if os.path.exists(p) else None
 
 
 def top_legend(fig, axes, ncol=5):
-    """One legend above all panels, with entries collected from every panel (deduplicated)."""
+    """Draw one legend above all panels. Each entry appears only once."""
     seen = {}
     for ax in np.atleast_1d(axes):
         for h, l in zip(*ax.get_legend_handles_labels()):
@@ -66,12 +74,14 @@ def top_legend(fig, axes, ncol=5):
 
 
 def plt_():
+    """Import matplotlib without a screen and return pyplot."""
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     return plt
 
 
 def iou_sensitivity(model, od):
+    """Collect recall and far-range recall at each IoU threshold. Save a table and a plot."""
     rows = []
     for key in KEYS:
         far = FAR.get(key, FAR_I24)
@@ -109,6 +119,11 @@ def iou_sensitivity(model, od):
 
 
 def speed_common(model, od):
+    """Compare speed errors on the same observations for every setup.
+
+    An observation is kept only if every setup and the oracle gave it a speed. Otherwise a setup that misses hard,
+    far vehicles would look more accurate than it is. Also fit one speed scale factor per setup on scene 1.
+    """
     rows, brow, scale = [], [], []
     obs_all = {}
     for key in KEYS:
@@ -123,12 +138,15 @@ def speed_common(model, od):
         common = None
         for c, o in obs.items():
             ok = o[o.v_est.notna() & o.v_ref_kmh.notna()][k]
+            # Keep only the observations that every setup measured.
             common = ok if common is None else common.merge(ok, on=k)
         if orc is not None:
+            # The oracle must have measured them too.
             common = common.merge(orc[orc.v_est.notna()][k], on=k)
         n_elig = int(obs[cfgs[0]].v_ref_kmh.notna().sum())
         moving_only = key.startswith("tumtraf")
         for c in cfgs + (["gt"] if orc is not None else []):
+            # Speed errors of each setup on the shared observations.
             o = (orc if c == "gt" else obs[c]).merge(common, on=k)
             if moving_only:
                 o = o[o.v_ref_kmh >= 10]
@@ -148,7 +166,8 @@ def speed_common(model, od):
     t.round(3).to_csv(os.path.join(od, "speed_common.csv"), index=False)
     B.round(3).to_csv(os.path.join(od, "speed_common_bins.csv"), index=False)
 
-    # one multiplicative speed scale per setup, fitted on scene 1 (tuning), applied everywhere
+    # One speed scale factor per setup: the median of (reference / estimate) on scene 1.
+    # The same factor is then applied to every dataset.
     for c in setups("scene1_p1c1") + ["gt"]:
         o1 = obs_all.get(("scene1_p1c1", c))
         if o1 is None:
@@ -189,6 +208,7 @@ def speed_common(model, od):
 
 
 def nms_effect(model, od):
+    """Compare per-class NMS (the library default) with class-agnostic NMS for the full-image setups."""
     rows = []
     for key in KEYS:
         for base in ["full640", "full1280", "full1920"]:
@@ -208,6 +228,7 @@ def nms_effect(model, od):
 
 
 def runtime_h100(model, od):
+    """Read the runtimes measured on the H100 and plot far-range recall against time per frame."""
     d = os.path.join(PROJ, "outputs/dets_h100", model)
     if not os.path.isdir(d):
         return None
@@ -226,7 +247,7 @@ def runtime_h100(model, od):
         return None
     t = pd.DataFrame(rows)
     t.round(2).to_csv(os.path.join(od, "runtime_h100.csv"), index=False)
-    # trade-off: far recall (main IoU, class-agnostic NMS) vs H100 time
+    # Plot far-range recall against the H100 time per frame.
     plt = plt_()
     keys = [k for k in KEYS if k in set(t.key)]
     fig, axes = plt.subplots(1, len(keys), figsize=(6.2 * len(keys), 4.2), facecolor=SURF)
@@ -260,6 +281,7 @@ def runtime_h100(model, od):
 
 
 def main():
+    """Run every analysis in turn and print the main tables."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="yolo11l")
     a = ap.parse_args()

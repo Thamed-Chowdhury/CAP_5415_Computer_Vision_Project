@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Ground-truth table for one TUMTraf-V2X roadside camera, in the same layout as build_gt.py (I24-3D).
+"""Build the ground-truth table for one TUMTraf-V2X camera. The layout matches build_gt.py (I24-3D).
 
-One row per labelled object per frame (frame = index of the label file in time order):
-  frame, seq, t (label/lidar timestamp, s), t_img (camera timestamp), image, id (int; uuid in `uuid`), class, coco, x, y, z (m, lidar
-  frame; footprint centre), dist_m (ground distance from the camera), x1..y2 (projected 3D box hull, image
-  pixels, clipped), trunc, bx, by (projected footprint centre), in_mask, occ, v_ref_kmh.
+The table has one row per labelled object per frame. Frames are the label files in time order.
+Positions x, y, z are in metres in the lidar frame. The other columns are as in build_gt.py.
 
-in_mask = evaluated: a vehicle class (not TRAILER: the detector boxes truck + trailer as one object), in
-front of the camera, footprint centre inside the image AND inside the labelled region. The labelled
-region (saved as outputs/gt/tumtraf_<split>_<cam>_mask.png) is the convex hull of all projected label
-footprints in the split, i.e. the part of the image where the lidar annotations exist; unmatched
-detections outside it are ignored by evaluate.py, as with the I24 mask.
-Pedestrians and bicycles are kept with in_mask = False, so detections on them are ignored.
-Sequences: a gap of > 1 s between label frames starts a new sequence (train has ~10).
-Boxes are moved from the lidar timestamp to the camera image timestamp with each object's local velocity
-before projection (|dt| up to ~0.1 s). x, y, dist_m stay at lidar time.
-Reference speed: |(vx, vy)| from local linear fits of the footprint x(t), y(t) within the same sequence
-(window --win s, >= --min-n samples spanning >= 0.6 win); 2D because vehicles turn at the intersection.
+Which objects are evaluated (in_mask = True):
+  - vehicles only. Trailers are skipped, because the detector puts a truck and its trailer in one box.
+  - the object is in front of the camera and inside the image.
+  - the object is inside the labelled region. This region is the outline of all label positions in the split.
+    It is saved as outputs/gt/tumtraf_<split>_<cam>_mask.png. Detections outside it are ignored.
+Pedestrians and bicycles stay in the table with in_mask = False, so detections on them are ignored too.
+
+Other steps:
+  - A gap of more than 1 s between label frames starts a new sequence.
+  - Labels are made at lidar time. The camera image can be up to 0.1 s earlier or later.
+    So each box is moved to the image time, using the object's own speed.
+  - Reference speed: fit straight lines to x(t) and y(t) over a 1 s window and combine them.
+    We use both directions because vehicles turn at the intersection.
 
 Usage: python scripts/build_gt_tumtraf.py [--split train] [--cam s110_camera_basler_south2_8mm] [--mask-from train]
-Writes outputs/gt/tumtraf_<split>_<camshort>_gt.csv.gz (camshort e.g. south2).
+Output: outputs/gt/tumtraf_<split>_<camera>_gt.csv.gz (camera is a short name such as south2)
 """
 import argparse, glob, json, os, sys, warnings
 import numpy as np
@@ -38,13 +38,14 @@ IM_W, IM_H = 1920, 1200
 
 
 def camera_center(P):
-    """Camera centre in lidar coordinates = right null vector of P."""
+    """Return the camera centre in lidar coordinates. It is the null vector of the projection matrix P."""
     _, _, vt = np.linalg.svd(P)
     c = vt[-1]
     return c[:3] / c[3]
 
 
 def load_frames(split, cam):
+    """Read all label files of a split. Return one row per object per frame, with frame and sequence numbers."""
     rows = []
     files = sorted(glob.glob(os.path.join(DATA, split, LABELS, "*.json")))
     for fi, p in enumerate(files):
@@ -57,13 +58,18 @@ def load_frames(split, cam):
                              cls=od["type"], val=od["cuboid"]["val"]))
     df = pd.DataFrame(rows)
     ft = np.sort(df.t.unique())
+    # Number the frames in time order.
     df["frame"] = np.searchsorted(ft, df.t)
+    # A gap of more than 1 s starts a new sequence.
     seq = np.r_[0, np.cumsum(np.diff(ft) > 1.0)]
     df["seq"] = seq[df.frame]
     return df
 
 
 def build(split, cam, win, min_n, time_shift=0.0, mask_from=None, save_mask=True):
+    """Build the ground-truth table and the labelled-region mask. Return the table, the camera centre and the short
+    camera name.
+    """
     from PIL import Image, ImageDraw
     P = lidar_to_cam_P(cam)
     if P is None:
@@ -85,8 +91,10 @@ def build(split, cam, win, min_n, time_shift=0.0, mask_from=None, save_mask=True
         for k in (0, 1):
             vel[idx, k] = np.nan_to_num(local_slope(df.t.values[idx], fc0[idx, k], win, min_n=min_n))
     cor[:, :, :2] += (vel * dt[:, None])[:, None, :]
+    # Project the 8 box corners into the image.
     uvw = np.concatenate([cor.reshape(-1, 3), np.ones((len(df) * 8, 1))], 1) @ P.T
     uv = (uvw[:, :2] / uvw[:, 2:3]).reshape(-1, 8, 2); depth = uvw[:, 2].reshape(-1, 8)
+    # Keep only boxes that are fully in front of the camera.
     front = (depth > 0).all(1)
     raw = np.c_[uv.min(1), uv.max(1)]
     clip = raw.copy(); clip[:, [0, 2]] = clip[:, [0, 2]].clip(0, IM_W); clip[:, [1, 3]] = clip[:, [1, 3]].clip(0, IM_H)
@@ -127,6 +135,7 @@ def build(split, cam, win, min_n, time_shift=0.0, mask_from=None, save_mask=True
         if len(idx) > 1:
             out.loc[out.index[idx], "occ"] = occlusion(out[["x1", "y1", "x2", "y2"]].values[idx] / 1.0,
                                                        out.dist_m.values[idx])
+    # Reference speed: combine the speed in x and in y. Each sequence and object is fitted on its own.
     out["v_ref_kmh"] = np.nan
     for (s, i), idx in out.groupby(["seq", "id"]).indices.items():
         vx = local_slope(out.t.values[idx], out.x.values[idx], win, min_n=min_n)
@@ -136,6 +145,7 @@ def build(split, cam, win, min_n, time_shift=0.0, mask_from=None, save_mask=True
 
 
 def main():
+    """Read the options, build the table, save it, and print a short summary."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="train")
     ap.add_argument("--cam", default="s110_camera_basler_south2_8mm")
